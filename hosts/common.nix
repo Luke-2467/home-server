@@ -1,8 +1,14 @@
 # Shared by every host.
 { lib, ... }:
 let
+  readKey = file: lib.removeSuffix "\n" (builtins.readFile file);
+
   # luke's login key from surface (~/.ssh/surface.pub, never the -pve key).
   lukeKey = ./luke.pub;
+
+  # The hub's deploy key (~/.ssh/colmena.pub on CT 122). Same file the
+  # secrets are encrypted to.
+  hubKey = ../secrets/recipients/colmena.pub;
 in
 {
   # ============================================================================
@@ -16,10 +22,12 @@ in
   # USERS
   # ============================================================================
 
-  # Colmena logs in as deploy. Its SSH keys are added later.
+  # Colmena logs in as deploy: from the hub (its key) or from the Surface
+  # (luke's key). deploy has passwordless sudo (below), so only deploying
+  # machines' keys belong here.
   users.users.deploy = {
     isNormalUser = true;
-    openssh.authorizedKeys.keys = [ ];
+    openssh.authorizedKeys.keys = map readKey (builtins.filter builtins.pathExists [ hubKey lukeKey ]);
   };
 
   # luke logs in from the laptops (per-device keys). sudo needs a password,
