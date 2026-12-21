@@ -91,10 +91,10 @@ decryption key. Deploying from the Surface: `AGE_IDENTITY=~/.ssh/surface colmena
 
 **For now ntfy has no logins** (`defaultAccess = "read-write"` in
 `hosts/ntfy/configuration.nix`): anyone on the LAN or PiVPN can publish and
-subscribe at `http://<ntfy ip>:2586` (the ip from `hosts.nix`). Keep it off the internet (no public
+subscribe at `http://<ntfy ip>` (the ip from `hosts.nix`, port 80). Keep it off the internet (no public
 Caddy site), use a hard-to-guess topic name, and keep that name out of this repo.
 
-    curl -d "Backup failed on Tiny" http://<ntfy ip>:2586/<topic>
+    curl -d "Backup failed on Tiny" http://<ntfy ip>/<topic>
 
 To turn logins on later: access rules are plain Nix (`fleet.apps.ntfy.access`),
 users and tokens go in `secrets/ntfy-auth.env.age`, one line each, values in

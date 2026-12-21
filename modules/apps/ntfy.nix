@@ -15,7 +15,7 @@ in
 
     port = mkOption {
       type = types.port;
-      default = 2586;
+      default = 80;
       description = "Port ntfy listens on (all interfaces; Caddy proxies to it).";
     };
 
@@ -26,7 +26,12 @@ in
     };
 
     defaultAccess = mkOption {
-      type = types.enum [ "read-write" "read-only" "write-only" "deny-all" ];
+      type = types.enum [
+        "read-write"
+        "read-only"
+        "write-only"
+        "deny-all"
+      ];
       default = "deny-all";
       description = ''
         Access for anyone not logged in. "read-write" means no logins at all:
@@ -59,7 +64,10 @@ in
     access = mkOption {
       type = types.listOf types.str;
       default = [ ];
-      example = [ "phone:homelab:ro" "tiny:homelab:wo" ];
+      example = [
+        "phone:homelab:ro"
+        "tiny:homelab:wo"
+      ];
       description = ''
         Declarative access rules, "user:topic:permission" (rw, ro, wo, deny).
         Not secret, so they live in Nix. Admin users need no rules. Only
