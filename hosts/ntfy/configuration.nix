@@ -1,8 +1,8 @@
-# CT 123 (proposed): self-hosted ntfy push notifications, behind Caddy.
+# CT 123 (proposed): self-hosted ntfy push notifications, LAN and VPN only.
 { lib, ... }:
 let
-  # Encrypted users and tokens (see secrets/README). Until it exists, ntfy
-  # runs with no users, so every topic is denied.
+  # Encrypted users and tokens for when logins are turned on (see README).
+  # Not created yet; everything below that uses it is skipped until it exists.
   authSecret = ../../secrets/ntfy-auth.env.age;
   haveAuth = builtins.pathExists authSecret;
   keyDir = "/var/lib/colmena-keys"; # on disk, so it survives Tiny's reboots
@@ -33,22 +33,23 @@ in
     permissions = "0400";
   };
 
-  warnings = lib.optional (!haveAuth) "secrets/ntfy-auth.env.age is missing: ntfy has no users yet.";
-
   # ============================================================================
   # SERVICES
   # ============================================================================
 
+  # FOR NOW: no logins. Anyone on the LAN or PiVPN can publish and subscribe,
+  # so it must not get a public Caddy site. Use a hard-to-guess topic name
+  # (kept out of this public repo; ntfy creates topics on first use).
+  #
+  # To turn logins on later: create secrets/ntfy-auth.env.age (see README),
+  # set defaultAccess = "deny-all", and add access rules such as
+  #   access = [ "phone:<topic>:ro" "tiny:<topic>:wo" ];
+  # The secret's environmentFile is wired up below and used once it exists.
   fleet.apps.ntfy = {
     enable = true;
-    baseUrl = "https://ntfy.house-internal.duckdns.org";
-
-    # Users (in the secret): luke (admin, all topics), phone (user), tiny (user,
-    # token only). Topic "homelab" is for alerts from Tiny, backups, Colmena.
-    access = [
-      "phone:homelab:ro" # the phone app subscribes, can't publish
-      "tiny:homelab:wo" # Tiny's token publishes, can't read
-    ];
+    defaultAccess = "read-write";
+    baseUrl = "http://192.168.1.106:2586";
+    behindProxy = false; # clients connect directly, not through Caddy
     environmentFile = lib.mkIf haveAuth "${keyDir}/ntfy-auth";
   };
 

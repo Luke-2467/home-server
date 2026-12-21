@@ -99,9 +99,16 @@ decryption key. Deploying from the Surface: `AGE_IDENTITY=~/.ssh/surface colmena
 
 ### ntfy
 
-Access rules are plain Nix (`fleet.apps.ntfy.access` in
-`hosts/ntfy/configuration.nix`). Users and tokens are in
-`secrets/ntfy-auth.env.age`, one line each, values in single quotes:
+**For now ntfy has no logins** (`defaultAccess = "read-write"` in
+`hosts/ntfy/configuration.nix`): anyone on the LAN or PiVPN can publish and
+subscribe at `http://192.168.1.106:2586`. Keep it off the internet (no public
+Caddy site), use a hard-to-guess topic name, and keep that name out of this repo.
+
+    curl -d "Backup failed on Tiny" http://192.168.1.106:2586/<topic>
+
+To turn logins on later: access rules are plain Nix (`fleet.apps.ntfy.access`),
+users and tokens go in `secrets/ntfy-auth.env.age`, one line each, values in
+single quotes. Then set `defaultAccess = "deny-all"`.
 
     NTFY_AUTH_USERS='luke:<hash>:admin,phone:<hash>:user,tiny:<hash>:user'
     NTFY_AUTH_TOKENS='tiny:<token>:Tiny alerts'

@@ -25,6 +25,15 @@ in
       description = "Public URL clients use, as served by the reverse proxy.";
     };
 
+    defaultAccess = mkOption {
+      type = types.enum [ "read-write" "read-only" "write-only" "deny-all" ];
+      default = "deny-all";
+      description = ''
+        Access for anyone not logged in. "read-write" means no logins at all:
+        only for a server reachable from the LAN and VPN, never the internet.
+      '';
+    };
+
     behindProxy = mkOption {
       type = types.bool;
       default = true;
@@ -87,7 +96,7 @@ in
         base-url = cfg.baseUrl;
         listen-http = ":${toString cfg.port}";
         behind-proxy = cfg.behindProxy;
-        auth-default-access = "deny-all";
+        auth-default-access = cfg.defaultAccess;
       }
       // optionalAttrs (cfg.upstreamBaseUrl != null) { upstream-base-url = cfg.upstreamBaseUrl; }
       // optionalAttrs (cfg.environmentFile != null && cfg.access != [ ]) { auth-access = cfg.access; };
