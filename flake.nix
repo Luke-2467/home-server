@@ -1,0 +1,72 @@
+{
+  description = "Homelab NixOS hosts, deployed with Colmena";
+
+  inputs = {
+    # Locked to rev 23bf328 (2026-12-17), which is not the rev surface's
+    # ~/.config/nixos is locked to.
+    nixpkgs.url = "nixpkgs/nixos-unstable";
+
+    colmena = {
+      url = "github:zhaofengli/colmena";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.stable.follows = "nixpkgs";
+    };
+  };
+
+  outputs =
+    { self, nixpkgs, colmena, ... }:
+    let
+      system = "x86_64-linux";
+      lib = nixpkgs.lib;
+      pkgs = nixpkgs.legacyPackages.${system};
+      hosts = import ./hosts.nix;
+
+      # Hosts Colmena manages. Others stay in hosts.nix as inventory only.
+      nixosHosts = lib.filterAttrs (_: host: host.os == "nixos") hosts;
+
+      # One Colmena node per NixOS host (fleet's mkHost): where to deploy from
+      # hosts.nix, the profile for its kind, and its hosts/<name>/configuration.nix.
+      mkHost = name: host: {
+        imports = [
+          ./hosts/${name}/configuration.nix
+        ] ++ lib.optional (host.kind == "lxc") ./modules/profiles/lxc.nix;
+
+        networking.hostName = name;
+
+        deployment = {
+          targetHost = host.ip;
+          targetUser = host.user;
+          tags = host.tags;
+        };
+      };
+    in
+    {
+      colmenaHive = colmena.lib.makeHive (
+        {
+          meta = {
+            nixpkgs = import nixpkgs { inherit system; };
+          };
+
+        }
+        // lib.mapAttrs mkHost nixosHosts
+      );
+
+      nixosConfigurations = self.colmenaHive.nodes;
+
+      # Generic LXC template: hosts/common.nix and the LXC profile, no services.
+      # New CTs start from it, then Colmena deploys their real config.
+      packages.${system}.lxc-base =
+        (lib.nixosSystem {
+          inherit system;
+          modules = [
+            ./hosts/common.nix
+            ./modules/profiles/lxc.nix
+            { system.stateVersion = "27.05"; }
+          ];
+        }).config.system.build.image;
+
+      devShells.${system}.default = pkgs.mkShell {
+        packages = [ colmena.packages.${system}.colmena ];
+      };
+    };
+}

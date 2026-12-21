@@ -1,0 +1,86 @@
+# Shared by every host.
+{ lib, ... }:
+let
+  # luke's login key from surface (~/.ssh/surface.pub, never the -pve key).
+  lukeKey = ./luke.pub;
+in
+{
+  # ============================================================================
+  # IMPORTS
+  # ============================================================================
+
+  # Every fleet.* module; each does nothing until its enable option is set.
+  imports = [ ../modules ];
+
+  # ============================================================================
+  # USERS
+  # ============================================================================
+
+  # Colmena logs in as deploy. Its SSH keys are added later.
+  users.users.deploy = {
+    isNormalUser = true;
+    openssh.authorizedKeys.keys = [ ];
+  };
+
+  # luke logs in from the laptops (per-device keys). sudo needs a password,
+  # except where a module (e.g. fleet.infra.colmenaHub) turns that off.
+  users.users.luke = {
+    isNormalUser = true;
+    extraGroups = [ "wheel" ];
+    openssh.authorizedKeys.keys = lib.optional (builtins.pathExists lukeKey) (
+      lib.removeSuffix "\n" (builtins.readFile lukeKey)
+    );
+  };
+
+  warnings = lib.optional (!builtins.pathExists lukeKey) "hosts/luke.pub is missing: luke has no SSH key.";
+
+  # ============================================================================
+  # SECURITY
+  # ============================================================================
+
+  security.sudo.extraRules = [
+    {
+      users = [ "deploy" ];
+      commands = [
+        {
+          command = "ALL";
+          options = [ "NOPASSWD" ];
+        }
+      ];
+    }
+  ];
+
+  # ============================================================================
+  # NIX
+  # ============================================================================
+
+  nix.settings = {
+    experimental-features = [ "nix-command" "flakes" ];
+    trusted-users = [ "deploy" ];
+  };
+
+  nix.gc = {
+    automatic = true;
+    dates = "weekly";
+    options = "--delete-older-than 14d";
+  };
+
+  # ============================================================================
+  # SERVICES
+  # ============================================================================
+
+  services.openssh = {
+    enable = true;
+    settings = {
+      PasswordAuthentication = false;
+      KbdInteractiveAuthentication = false;
+      PermitRootLogin = "no";
+    };
+  };
+
+  # ============================================================================
+  # LOCALISATION
+  # ============================================================================
+
+  time.timeZone = "Australia/Sydney";
+}
