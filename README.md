@@ -81,3 +81,29 @@ NixOS CTs need `--ostype nixos`, `--unprivileged 1` and `--features nesting=1`.
     colmena apply --on colmena  # one host
     colmena apply --on @apps    # by tag
     colmena apply-local --sudo  # on the hub, for the hub itself
+
+## Secrets (Colmena deployment.keys)
+
+Secrets are committed **encrypted** with [age](https://age-encryption.org) in
+`secrets/*.age`, so they're safe in a public repo. They're encrypted to SSH
+public keys: luke's (`hosts/luke.pub`) and the hub's (`secrets/recipients/colmena.pub`).
+
+On `colmena apply`, the deploying machine decrypts each secret listed in a
+host's `deployment.keys` and uploads it to `/var/lib/colmena-keys/` on that
+host (root-only, on disk, so it survives reboots). Hosts never hold a
+decryption key. Deploying from the Surface: `AGE_IDENTITY=~/.ssh/surface colmena apply …`.
+
+    nix develop
+    secrets/edit.sh ntfy-auth.env.age      # create or edit, then git add
+    secrets/edit.sh -r ntfy-auth.env.age   # re-encrypt after changing recipients
+
+### ntfy
+
+Access rules are plain Nix (`fleet.apps.ntfy.access` in
+`hosts/ntfy/configuration.nix`). Users and tokens are in
+`secrets/ntfy-auth.env.age`, one line each, values in single quotes:
+
+    NTFY_AUTH_USERS='luke:<hash>:admin,phone:<hash>:user,tiny:<hash>:user'
+    NTFY_AUTH_TOKENS='tiny:<token>:Tiny alerts'
+
+Make each hash with `ntfy user hash` and the token with `ntfy token generate`.

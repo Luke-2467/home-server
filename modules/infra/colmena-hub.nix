@@ -21,7 +21,8 @@ in
   # deployment.allowLocalDeployment is a Colmena option, so it is set in the
   # host's configuration.nix, not here (packages.lxc-base has no Colmena options).
   config = mkIf cfg.enable {
-    environment.systemPackages = [ pkgs.git ];
+    # age decrypts secrets for deployment.keys (also in the dev shell).
+    environment.systemPackages = [ pkgs.git pkgs.age ];
 
     # Only on the hub: luke runs colmena apply-local --sudo here.
     security.sudo.wheelNeedsPassword = false;

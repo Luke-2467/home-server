@@ -46,24 +46,51 @@ in
         clients; it sends a poll request (not the message) to that server.
       '';
     };
+
+    access = mkOption {
+      type = types.listOf types.str;
+      default = [ ];
+      example = [ "phone:homelab:ro" "tiny:homelab:wo" ];
+      description = ''
+        Declarative access rules, "user:topic:permission" (rw, ro, wo, deny).
+        Not secret, so they live in Nix. Admin users need no rules. Only
+        applied once environmentFile provides the users they refer to.
+      '';
+    };
+
+    environmentFile = mkOption {
+      type = types.nullOr types.path;
+      default = null;
+      example = "/var/lib/colmena-keys/ntfy-auth";
+      description = ''
+        Secret env file with the declarative users and tokens, e.g. uploaded
+        by Colmena's deployment.keys (never a file in the Nix store):
+          NTFY_AUTH_USERS=luke:<bcrypt>:admin,phone:<bcrypt>:user
+          NTFY_AUTH_TOKENS=tiny:<tk_...>:Tiny alerts
+        Make hashes with `ntfy user hash`, tokens with `ntfy token generate`.
+      '';
+    };
   };
 
   # ============================================================================
   # MODULE IMPLEMENTATION
   # ============================================================================
 
-  # Users and topic access are managed on the host with `ntfy user add` and
-  # `ntfy access` (stored in /var/lib/ntfy-sh/user.db), never in Nix.
+  # Users, tokens and access rules are declarative: users and tokens come from
+  # environmentFile (secret), access rules from `access`. Anything added with
+  # `ntfy user add` on the host still works alongside them.
   config = mkIf cfg.enable {
     services.ntfy-sh = {
       enable = true;
+      environmentFile = cfg.environmentFile;
       settings = {
         base-url = cfg.baseUrl;
         listen-http = ":${toString cfg.port}";
         behind-proxy = cfg.behindProxy;
         auth-default-access = "deny-all";
       }
-      // optionalAttrs (cfg.upstreamBaseUrl != null) { upstream-base-url = cfg.upstreamBaseUrl; };
+      // optionalAttrs (cfg.upstreamBaseUrl != null) { upstream-base-url = cfg.upstreamBaseUrl; }
+      // optionalAttrs (cfg.environmentFile != null && cfg.access != [ ]) { auth-access = cfg.access; };
     };
 
     networking.firewall.allowedTCPPorts = mkIf cfg.openFirewall [ cfg.port ];

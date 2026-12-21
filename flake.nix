@@ -66,7 +66,11 @@
         }).config.system.build.image;
 
       devShells.${system}.default = pkgs.mkShell {
-        packages = [ colmena.packages.${system}.colmena ];
+        packages = [
+          colmena.packages.${system}.colmena
+          pkgs.age # secrets/edit.sh, and the deployment.keys keyCommand
+          pkgs.ntfy-sh # ntfy user hash, ntfy token generate
+        ];
       };
     };
 }
