@@ -1,34 +1,216 @@
 # Inventory: one entry per machine. The only place IP addresses are written;
 # everything else reads them from here (modules get `host` and `hosts`).
+# Entry names are the machines' DNS names: with fleet.apps.technitium they
+# become <name>.home.arpa (names from the homelab docs' plan-dns-names.md).
 #
-#   ip       LAN address (/24). Static addresses go in .2-.149; the router's
-#            DHCP range is .150-.250.
+#   ip       LAN address (/24), or null for a DHCP machine (left out of DNS).
+#            Static addresses go in .2-.149; the router's DHCP range is .150-.250.
+#   aliases  extra DNS names for it (CNAMEs in home.arpa)
 #   user     user Colmena logs in as
-#   kind     "lxc" adds modules/profiles/lxc.nix; later also "vm"
+#   kind     "lxc", "vm", "physical" or "laptop". For NixOS hosts, "lxc" adds
+#            modules/profiles/lxc.nix; later also "vm".
 #   os       "nixos" makes it a Colmena node; anything else is inventory only
+#            (claude and the laptops run NixOS, but from ~/.config/nixos)
 #   tags     Colmena deployment tags, and the CT's Proxmox tags
-#   proxmox  record of how the guest was created on Tiny by hand (sizes in MB / GB).
-#            Used to fill in the pct create command in README.md.
+#   proxmox  the guest on Tiny. For Colmena nodes, a record of how it was
+#            created by hand (sizes in MB / GB), used to fill in the pct create
+#            command in README.md; for the others only the VMID.
 #
 # Show one host's values: nix eval --json --file hosts.nix ntfy
 {
   # ============================================================================
-  # NETWORK (inventory only: gateway and DNS for every host)
+  # NETWORK AND HARDWARE
   # ============================================================================
 
   router = {
-    ip = "192.168.1.1";
+    ip = "192.168.1.1"; # TP-Link VX420-G2v, web UI on :8000
+    kind = "physical";
     os = "other";
   };
 
-  adguard = {
-    ip = "192.168.1.118"; # DNS 1 (CT 117)
+  proxmox = {
+    ip = "192.168.1.104"; # Proxmox host Tiny, web UI on :8006
+    aliases = [ "tiny" ];
+    kind = "physical";
     os = "other";
+  };
+
+  nas = {
+    ip = "192.168.1.108"; # OMV NAS tinyNAS (also Tailscale "omv")
+    aliases = [ "tinynas" ];
+    kind = "physical";
+    os = "other";
+  };
+
+  # DHCP, not reserved. predator was seen on .143.
+  predator = {
+    ip = null;
+    kind = "laptop";
+    os = "other";
+  };
+
+  surface = {
+    ip = null;
+    kind = "laptop";
+    os = "other";
+  };
+
+  # ============================================================================
+  # DNS
+  # ============================================================================
+
+  adguard = {
+    ip = "192.168.1.118"; # DNS 1
+    kind = "lxc";
+    os = "other";
+    proxmox.vmid = 117;
   };
 
   adguard2 = {
-    ip = "192.168.1.103"; # DNS 2 (CT 118)
+    ip = "192.168.1.103"; # DNS 2, synced from adguard
+    kind = "lxc";
     os = "other";
+    proxmox.vmid = 118;
+  };
+
+  unbound = {
+    ip = "192.168.1.123"; # upstream for AdGuard
+    kind = "lxc";
+    os = "other";
+    proxmox.vmid = 103;
+  };
+
+  # Planned AdGuard replacement; on DHCP until it gets a static address.
+  technitium = {
+    ip = null;
+    kind = "lxc";
+    os = "other";
+    proxmox.vmid = 119; # Proxmox name technitiumdns
+  };
+
+  # ============================================================================
+  # OTHER PROXMOX GUESTS (inventory only, not managed by Colmena)
+  # ============================================================================
+
+  docker = {
+    ip = "192.168.1.142"; # AdGuard Sync, router log saving
+    kind = "lxc";
+    os = "other";
+    proxmox.vmid = 100;
+  };
+
+  pivpn = {
+    ip = "192.168.1.121"; # WireGuard
+    kind = "lxc";
+    os = "other";
+    proxmox.vmid = 101;
+  };
+
+  mediaserver = {
+    ip = "192.168.1.101"; # media stack (docker compose, Portainer)
+    kind = "vm";
+    os = "other";
+    proxmox.vmid = 102;
+  };
+
+  pbs = {
+    ip = "192.168.1.119"; # Proxmox Backup Server, web UI on :8007
+    kind = "lxc";
+    os = "other";
+    proxmox.vmid = 104;
+  };
+
+  caddy = {
+    ip = "192.168.1.109"; # reverse proxy
+    kind = "lxc";
+    os = "other";
+    proxmox.vmid = 105;
+  };
+
+  jellyfin = {
+    ip = "192.168.1.124"; # web UI on :8096
+    kind = "lxc";
+    os = "other";
+    proxmox.vmid = 106;
+  };
+
+  syncthing = {
+    ip = "192.168.1.129";
+    kind = "lxc";
+    os = "other";
+    proxmox.vmid = 107;
+  };
+
+  # Unused (stopped).
+  "career-ops" = {
+    ip = null;
+    kind = "lxc";
+    os = "other";
+    proxmox.vmid = 108;
+  };
+
+  theboismc = {
+    ip = "192.168.1.112"; # Minecraft (stopped)
+    kind = "lxc";
+    os = "other";
+    proxmox.vmid = 109;
+  };
+
+  thehousemc = {
+    ip = "192.168.1.117"; # Minecraft (stopped)
+    kind = "lxc";
+    os = "other";
+    proxmox.vmid = 110;
+  };
+
+  audiobookshelf = {
+    ip = "192.168.1.125"; # web UI on :13378
+    kind = "lxc";
+    os = "other";
+    proxmox.vmid = 111;
+  };
+
+  homepage = {
+    ip = "192.168.1.105"; # dashboard
+    kind = "lxc";
+    os = "other";
+    proxmox.vmid = 112;
+  };
+
+  crowdsec = {
+    ip = "192.168.1.115"; # intrusion prevention for Caddy
+    kind = "lxc";
+    os = "other";
+    proxmox.vmid = 113;
+  };
+
+  factorio = {
+    ip = "192.168.1.131"; # (stopped)
+    kind = "lxc";
+    os = "other";
+    proxmox.vmid = 114;
+  };
+
+  vaultwarden = {
+    ip = "192.168.1.138";
+    kind = "lxc";
+    os = "other";
+    proxmox.vmid = 115;
+  };
+
+  routerreboot = {
+    ip = "192.168.1.120"; # reboots the router via a smart plug on internet loss
+    kind = "lxc";
+    os = "other";
+    proxmox.vmid = 116;
+  };
+
+  # Headless NixOS VM from ~/.config/nixos (host claude), DHCP for now.
+  claude = {
+    ip = null;
+    kind = "vm";
+    os = "other";
+    proxmox.vmid = 121;
   };
 
   # ============================================================================

@@ -8,7 +8,9 @@ Laid out like [zer0-hour/fleet](https://github.com/zer0-hour/fleet).
 
 - `hosts.nix`: inventory, the one place each host's IP, login user, tags, and a
   record of its Proxmox settings (VMID, cores, memory, disk, template). Only
-  `os = "nixos"` hosts become Colmena nodes.
+  `os = "nixos"` hosts become Colmena nodes. Every machine in the
+  homelab is listed (DHCP ones with `ip = null`); entry names are their DNS
+  names (`<name>.home.arpa`).
 - `hosts/common.nix`: every host (deploy and luke users, sshd, nix settings,
   timezone). Imports all of `modules/`.
 - `hosts/<name>/configuration.nix`: per host. Imports `../common.nix`, turns on
@@ -19,6 +21,12 @@ Laid out like [zer0-hour/fleet](https://github.com/zer0-hour/fleet).
   - `fleet.infra.colmenaHub`: the deploying host (git, passwordless sudo for
     wheel, luke as a trusted Nix user).
   - `fleet.apps.ntfy`: self-hosted ntfy server.
+  - `fleet.apps.technitium`: Technitium DNS. Builds the `home.arpa` zone from
+    `hosts.nix` (an A and PTR record per host with an IP, a CNAME per alias)
+    through its API on every deploy, sets the forwarders, and makes a random
+    admin password on the CT before the first start
+    (`sudo cat /var/lib/technitium-admin-password`). Not enabled on any host
+    yet.
 - `modules/profiles/`: what kind of machine it is. `lxc.nix` is added by
   `flake.nix` to every `kind = "lxc"` host; a `vm.nix` can sit beside it.
 
@@ -104,3 +112,21 @@ single quotes. Then set `defaultAccess = "deny-all"`.
     NTFY_AUTH_TOKENS='tiny:<token>:Tiny alerts'
 
 Make each hash with `ntfy user hash` and the token with `ntfy token generate`.
+
+## Later: creating CTs and VMs from `hosts.nix`
+
+CTs and VMs are created by hand for now (the `pct create` template above). To
+have them created from `hosts.nix` as well, the closest existing project is
+[jeirslab/fleetkit](https://github.com/jeirslab/fleetkit):
+
+- Hosts are declared once in Nix, and that one definition feeds both terranix
+  (OpenTofu config for Proxmox) and Colmena.
+- It handles NixOS LXC containers and VMs, and builds NixOS LXC templates.
+- It's a framework imported into your own repo (`fleetkit.lib.mkFleet`, with a
+  `minimal` template), with a `fleet` command wrapping tofu and Colmena.
+- Secrets use sops-nix; OpenTofu state goes to S3 by default (Postgres or local
+  also work).
+
+Adopting it would replace this repo's own host layout and its
+`deployment.keys` secrets, so it's a reference for now, not a dependency.
+It's a small project (2 stars as of 2026-12-21).
