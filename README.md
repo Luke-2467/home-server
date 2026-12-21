@@ -48,29 +48,19 @@ config under `mkIf cfg.enable`. List it in `modules/default.nix`.
       nix build .#lxc-base
 
 Upload `result/tarball/*.tar.xz` to Tiny's `local:vztmpl`, named as
-`proxmox.template` in `hosts.nix`, then create the CT by hand on Tiny. Keep the
-values in step with the host's `proxmox` block in `hosts.nix`.
+`proxmox.template` in `hosts.nix`, then create the CT by hand on Tiny. Fill in
+the `<…>` values from the host's entry in `hosts.nix` (gateway from `router`,
+DNS from `adguard` and `adguard2`):
 
-CT 122 (colmena):
+    nix eval --json --file hosts.nix <name>     # that host's values
 
-    pct create 122 local:vztmpl/nixos-colmena-hub-2026-12-21.tar.xz \
-      --hostname colmena --ostype nixos --unprivileged 1 --features nesting=1 \
-      --cores 2 --memory 4096 --swap 2048 \
-      --rootfs local-lvm:32 \
-      --net0 name=eth0,bridge=vmbr0,ip=192.168.1.102/24,gw=192.168.1.1 \
-      --nameserver '192.168.1.118 192.168.1.103' \
-      --tags 'lxc;infra;nixos' \
-      --cmode console --onboot 1 --start 0
-
-CT 123 (ntfy, proposed; set the template name once lxc-base is uploaded):
-
-    pct create 123 local:vztmpl/nixos-lxc-base-YYYY-MM-DD.tar.xz \
-      --hostname ntfy --ostype nixos --unprivileged 1 --features nesting=1 \
-      --cores 1 --memory 512 --swap 512 \
-      --rootfs local-lvm:8 \
-      --net0 name=eth0,bridge=vmbr0,ip=192.168.1.106/24,gw=192.168.1.1 \
-      --nameserver '192.168.1.118 192.168.1.103' \
-      --tags 'lxc;apps;nixos' \
+    pct create <vmid> local:vztmpl/<template> \
+      --hostname <name> --ostype nixos --unprivileged 1 --features nesting=1 \
+      --cores <cores> --memory <memory> --swap <swap> \
+      --rootfs local-lvm:<disk> \
+      --net0 name=eth0,bridge=vmbr0,ip=<ip>/24,gw=<router ip> \
+      --nameserver '<adguard ip> <adguard2 ip>' \
+      --tags '<tags joined with ;>' \
       --cmode console --onboot 1 --start 0
 
 NixOS CTs need `--ostype nixos`, `--unprivileged 1` and `--features nesting=1`.
@@ -101,10 +91,10 @@ decryption key. Deploying from the Surface: `AGE_IDENTITY=~/.ssh/surface colmena
 
 **For now ntfy has no logins** (`defaultAccess = "read-write"` in
 `hosts/ntfy/configuration.nix`): anyone on the LAN or PiVPN can publish and
-subscribe at `http://192.168.1.106:2586`. Keep it off the internet (no public
+subscribe at `http://<ntfy ip>:2586` (the ip from `hosts.nix`). Keep it off the internet (no public
 Caddy site), use a hard-to-guess topic name, and keep that name out of this repo.
 
-    curl -d "Backup failed on Tiny" http://192.168.1.106:2586/<topic>
+    curl -d "Backup failed on Tiny" http://<ntfy ip>:2586/<topic>
 
 To turn logins on later: access rules are plain Nix (`fleet.apps.ntfy.access`),
 users and tokens go in `secrets/ntfy-auth.env.age`, one line each, values in

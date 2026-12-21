@@ -1,5 +1,5 @@
 # CT 123 (proposed): self-hosted ntfy push notifications, LAN and VPN only.
-{ lib, ... }:
+{ config, lib, host, ... }:
 let
   # Encrypted users and tokens for when logins are turned on (see README).
   # Not created yet; everything below that uses it is skipped until it exists.
@@ -48,7 +48,7 @@ in
   fleet.apps.ntfy = {
     enable = true;
     defaultAccess = "read-write";
-    baseUrl = "http://192.168.1.106:2586";
+    baseUrl = "http://${host.ip}:${toString config.fleet.apps.ntfy.port}";
     behindProxy = false; # clients connect directly, not through Caddy
     environmentFile = lib.mkIf haveAuth "${keyDir}/ntfy-auth";
   };

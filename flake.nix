@@ -33,6 +33,10 @@
 
         networking.hostName = name;
 
+        # Every module can take `host` (this host's hosts.nix entry) and `hosts`
+        # (all of them) as arguments, so IPs are only ever written in hosts.nix.
+        _module.args = { inherit host hosts; };
+
         deployment = {
           targetHost = host.ip;
           targetUser = host.user;
