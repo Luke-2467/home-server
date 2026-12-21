@@ -50,6 +50,13 @@ in
     defaultAccess = "read-write";
     baseUrl = "http://${host.ip}:${toString config.fleet.apps.ntfy.port}";
     behindProxy = false; # clients connect directly, not through Caddy
+
+    # Mail to <topic>@ntfy.home.arpa (SMTP to this host, port 25) becomes a
+    # notification. Used by OMV's email notifications.
+    smtp = {
+      enable = true;
+      domain = "ntfy.home.arpa";
+    };
     environmentFile = lib.mkIf haveAuth "${keyDir}/ntfy-auth";
   };
 

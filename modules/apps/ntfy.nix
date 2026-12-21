@@ -16,7 +16,7 @@ in
     port = mkOption {
       type = types.port;
       default = 80;
-      description = "Port ntfy listens on (all interfaces; Caddy proxies to it).";
+      description = "Port ntfy listens on, on all interfaces (clients connect directly).";
     };
 
     baseUrl = mkOption {
@@ -87,6 +87,28 @@ in
         Make hashes with `ntfy user hash`, tokens with `ntfy token generate`.
       '';
     };
+
+    smtp = {
+      enable = mkEnableOption ''
+        ntfy's built-in mail receiver: an email to <topic>@<domain> is
+        published to that topic (e.g. OMV's notifications). Plain SMTP, no
+        TLS or login, so LAN only'';
+
+      port = mkOption {
+        type = types.port;
+        default = 25;
+        description = "Port the mail receiver listens on.";
+      };
+
+      domain = mkOption {
+        type = types.str;
+        example = "ntfy.home.arpa";
+        description = ''
+          Domain of the recipient addresses (<topic>@<domain>). Senders only
+          need this host's IP as their SMTP server; no DNS record is needed.
+        '';
+      };
+    };
   };
 
   # ============================================================================
@@ -107,9 +129,15 @@ in
         auth-default-access = cfg.defaultAccess;
       }
       // optionalAttrs (cfg.upstreamBaseUrl != null) { upstream-base-url = cfg.upstreamBaseUrl; }
-      // optionalAttrs (cfg.environmentFile != null && cfg.access != [ ]) { auth-access = cfg.access; };
+      // optionalAttrs (cfg.environmentFile != null && cfg.access != [ ]) { auth-access = cfg.access; }
+      // optionalAttrs cfg.smtp.enable {
+        smtp-server-listen = ":${toString cfg.smtp.port}";
+        smtp-server-domain = cfg.smtp.domain;
+      };
     };
 
-    networking.firewall.allowedTCPPorts = mkIf cfg.openFirewall [ cfg.port ];
+    networking.firewall.allowedTCPPorts = mkIf cfg.openFirewall (
+      [ cfg.port ] ++ optional cfg.smtp.enable cfg.smtp.port
+    );
   };
 }
