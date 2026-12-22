@@ -23,7 +23,8 @@ Laid out like [zer0-hour/fleet](https://github.com/zer0-hour/fleet).
   - `fleet.apps.ntfy`: self-hosted ntfy server.
   - `fleet.apps.technitium`: Technitium DNS. Builds the `home.arpa` zone from
     `hosts.nix` (an A and PTR record per host with an IP, a CNAME per alias)
-    through its API on every deploy, sets the forwarders, and makes a random
+    through its API on every deploy, applies `settings` (any Technitium
+    setting by its API name: forwarders, recursion, block lists...), and makes a random
     admin password on the CT before the first start
     (`sudo cat /var/lib/technitium-admin-password`). Not enabled on any host
     yet.

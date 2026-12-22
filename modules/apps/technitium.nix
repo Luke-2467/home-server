@@ -1,14 +1,15 @@
 # Technitium DNS Server (fleet.apps.technitium), with the home.arpa zone
 # built from hosts.nix.
 #
-# nixpkgs' services.technitium-dns-server only runs the server; everything
-# else lives in its own config, normally set in the web UI (:5380). This module
-# sets what it can declaratively:
-#   - on first start (no config yet): the admin password and forwarders, read
-#     by Technitium from DNS_SERVER_* environment variables
-#   - on every deploy: forwarders, the zone, and an
-#     A record (plus PTR) for every host and a CNAME for every alias, through
-#     Technitium's HTTP API (technitium-dns-server-sync.service)
+# nixpkgs' services.technitium-dns-server only runs the server. Technitium
+# keeps its config in binary files, so Nix can't write them directly; this
+# module sets what it can:
+#   - on first start (no config yet): the admin password, domain and web port,
+#     read by Technitium from DNS_SERVER_* environment variables
+#   - on every deploy, through Technitium's HTTP API
+#     (technitium-dns-server-sync.service): `settings` (any of Technitium's
+#     own settings, by their API names), then the zone, with an A record (plus
+#     PTR) for every host and a CNAME for every alias
 # Records are added and updated, never deleted: remove old ones in the web UI.
 #
 # Admin password: by default the CT makes a random one before Technitium's
@@ -17,6 +18,7 @@
 { config, lib, pkgs, hosts, ... }:
 let
   cfg = config.fleet.apps.technitium;
+  inherit (lib) mkEnableOption mkIf mkOption types;
 
   # Made on the CT by technitium-dns-server-password.service when missing.
   generatedPasswordFile = "/var/lib/technitium-admin-password";
@@ -28,11 +30,16 @@ let
   hostAliases = lib.listToAttrs (lib.concatLists (lib.mapAttrsToList
     (name: host: map (alias: lib.nameValuePair alias name) (host.aliases or [ ]))
     hostsWithIp));
-  inherit (lib) mkEnableOption mkIf mkOption optionalAttrs types;
+
+  # A Nix value as Technitium's API wants it: lists comma-separated.
+  toFormValue = value:
+    if builtins.isList value then lib.concatStringsSep "," (map toString value)
+    else if builtins.isBool value then lib.boolToString value
+    else toString value;
 
   # Read by the sync script.
   syncSettings = pkgs.writeText "technitium-sync.json" (builtins.toJSON {
-    inherit (cfg) forwarders;
+    settings = lib.mapAttrs (_: toFormValue) cfg.settings;
     zone = cfg.zone.name;
     inherit (cfg.zone) records aliases;
   });
@@ -42,7 +49,7 @@ let
     runtimeInputs = [ pkgs.curl pkgs.jq ];
     text = ''
       api="http://127.0.0.1:${toString cfg.webPort}/api"
-      settings=${syncSettings}
+      sync=${syncSettings}
 
       # call <endpoint> [form fields...]: POST, fail unless status is "ok".
       call() {
@@ -77,29 +84,40 @@ let
       fi
       trap 'curl -s -o /dev/null "$api/user/logout" --data-urlencode "token=$token"' EXIT
 
-      forwarders=$(jq -r '.forwarders | join(",")' "$settings")
-      if [ -n "$forwarders" ]; then
-        call settings/set "token=$token" "forwarders=$forwarders" forwarderProtocol=Udp
+      # Settings: one settings/set call with every field.
+      mapfile -t fields < <(jq -r '.settings | to_entries[] | "\(.key)=\(.value)"' "$sync")
+      if [ "''${#fields[@]}" -gt 0 ]; then
+        # Block lists only download on Technitium's update interval, so fetch
+        # them now if the list is changing.
+        wanted=$(jq -r '.settings.blockListUrls // empty' "$sync")
+        current=$(curl -sS --fail "$api/settings/get" --data-urlencode "token=$token" |
+          jq -r '(.response.blockListUrls // []) | join(",")')
+        call settings/set "token=$token" "''${fields[@]}"
+        echo "settings: $(jq -r '.settings | keys | join(", ")' "$sync")"
+        if [ -n "$wanted" ] && [ "$wanted" != "$current" ]; then
+          call settings/forceUpdateBlockLists "token=$token"
+          echo "block lists changed: downloading them now"
+        fi
       fi
 
-      zone=$(jq -r .zone "$settings")
+      zone=$(jq -r .zone "$sync")
       if ! call zones/create "token=$token" "zone=$zone" type=Primary 2>/tmp/zone-create.err; then
         grep -q "already exists" /tmp/zone-create.err || { cat /tmp/zone-create.err >&2; exit 1; }
       fi
 
-      jq -r '.records | to_entries[] | "\(.key) \(.value)"' "$settings" |
+      jq -r '.records | to_entries[] | "\(.key) \(.value)"' "$sync" |
         while read -r name ip; do
           call zones/records/add "token=$token" "zone=$zone" "domain=$name.$zone" \
             type=A "ipAddress=$ip" overwrite=true ptr=true createPtrZone=true
         done
 
-      jq -r '.aliases | to_entries[] | "\(.key) \(.value)"' "$settings" |
+      jq -r '.aliases | to_entries[] | "\(.key) \(.value)"' "$sync" |
         while read -r alias target; do
           call zones/records/add "token=$token" "zone=$zone" "domain=$alias.$zone" \
             type=CNAME "cname=$target.$zone" overwrite=true
         done
 
-      echo "zone $zone: $(jq '.records | length' "$settings") A records, $(jq '.aliases | length' "$settings") CNAMEs"
+      echo "zone $zone: $(jq '.records | length' "$sync") A records, $(jq '.aliases | length' "$sync") CNAMEs"
     '';
   };
 in
@@ -126,13 +144,6 @@ in
       description = "The server's own domain name (first start only).";
     };
 
-    forwarders = mkOption {
-      type = types.listOf types.str;
-      default = [ ];
-      example = [ "192.168.1.123" ];
-      description = "Upstream DNS servers to forward to. Empty: Technitium resolves on its own.";
-    };
-
     adminPasswordFile = mkOption {
       type = types.str;
       default = generatedPasswordFile;
@@ -146,6 +157,24 @@ in
         store is world-readable). Either way it only takes effect on first
         start: to change it later, change it in the web UI and in the file
         together, or the sync service can't log in.
+      '';
+    };
+
+    settings = mkOption {
+      type = with types; attrsOf (oneOf [ str int bool (listOf str) ]);
+      default = { };
+      example = {
+        forwarders = [ "192.168.1.123" ];
+        recursion = "Allow";
+        enableBlocking = true;
+        blockListUrls = [ "https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts" ];
+      };
+      description = ''
+        Technitium settings, by the names of its API (`/api/settings/set`;
+        the web UI's Settings page has the same ones). Lists become comma
+        separated, booleans true/false. Sent on every deploy, so they win over
+        changes made in the web UI; settings not listed here are left alone.
+        When `blockListUrls` changes, the lists are downloaded straight away.
       '';
     };
 
@@ -179,12 +208,6 @@ in
       environment = {
         DNS_SERVER_DOMAIN = cfg.domain;
         DNS_SERVER_WEB_SERVICE_HTTP_PORT = toString cfg.webPort;
-      }
-      // optionalAttrs (cfg.forwarders != [ ]) {
-        DNS_SERVER_FORWARDERS = lib.concatStringsSep "," cfg.forwarders;
-        DNS_SERVER_FORWARDER_PROTOCOL = "Udp";
-      }
-      // {
         # The service runs as a dynamic user, so it gets the root-only file
         # through a systemd credential. If the file is missing the service
         # doesn't start, so it can never come up with admin/admin.
@@ -211,13 +234,14 @@ in
     };
 
     systemd.services.technitium-dns-server-sync = {
-      description = "Apply forwarders and the ${cfg.zone.name} zone to Technitium";
+      description = "Apply settings and the ${cfg.zone.name} zone to Technitium";
       wantedBy = [ "multi-user.target" ];
       requires = [ "technitium-dns-server.service" ];
       after = [ "technitium-dns-server.service" ];
       serviceConfig = {
         Type = "oneshot";
-        # Stays "active", so a deploy that changes the records runs it again.
+        # Stays "active", so a deploy that changes the settings or records
+        # runs it again.
         RemainAfterExit = true;
         ExecStart = "${syncScript}/bin/technitium-dns-server-sync";
         PrivateTmp = true;
