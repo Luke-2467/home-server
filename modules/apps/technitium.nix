@@ -8,7 +8,8 @@
 #     read by Technitium from DNS_SERVER_* environment variables
 #   - on every deploy, through Technitium's HTTP API
 #     (technitium-dns-server-sync.service): `settings` (any of Technitium's
-#     own settings, by their API names), then the zone, with an A record (plus
+#     own settings, by their API names); `apps` (DNS apps installed from the
+#     DNS App Store, with their config); then the zone, with an A record (plus
 #     PTR) for every host and a CNAME for every alias; `overrides` (names
 #     answered locally, like AdGuard's DNS rewrites); `blockedDomains` and
 #     `allowedDomains` (custom block and allow rules)
@@ -42,6 +43,7 @@ let
   # Read by the sync script.
   syncSettings = pkgs.writeText "technitium-sync.json" (builtins.toJSON {
     settings = lib.mapAttrs (_: toFormValue) cfg.settings;
+    apps = lib.mapAttrs (_: app: { inherit (app) config; }) cfg.apps;
     zone = cfg.zone.name;
     inherit (cfg.zone) records aliases;
     inherit (cfg) overrides blockedDomains allowedDomains;
@@ -101,6 +103,40 @@ let
           call settings/forceUpdateBlockLists "token=$token"
           echo "block lists changed: downloading them now"
         fi
+      fi
+
+      # Apps: install each one that isn't installed yet from the DNS App Store
+      # (the store gives the version made for this server; Technitium updates
+      # installed apps itself), then merge `config` into the app's config.
+      mapfile -t apps < <(jq -r '.apps | keys[]' "$sync")
+      if [ "''${#apps[@]}" -gt 0 ]; then
+        installed=$(curl -sS --fail "$api/apps/list" --data-urlencode "token=$token")
+        store=""
+        for app in "''${apps[@]}"; do
+          if ! jq -e --arg name "$app" '.response.apps[] | select(.name == $name)' <<<"$installed" >/dev/null; then
+            if [ -z "$store" ]; then
+              store=$(curl -sS --fail "$api/apps/listStoreApps" --data-urlencode "token=$token")
+            fi
+            url=$(jq -r --arg name "$app" '.response.storeApps[] | select(.name == $name) | .url' <<<"$store")
+            if [ -z "$url" ]; then
+              echo "app $app: not in the DNS App Store" >&2
+              exit 1
+            fi
+            call apps/downloadAndInstall "token=$token" "name=$app" "url=$url"
+            echo "app $app: installed from $url"
+          fi
+
+          wanted=$(jq -c --arg name "$app" '.apps[$name].config // empty' "$sync")
+          if [ -n "$wanted" ]; then
+            current=$(curl -sS --fail "$api/apps/config/get" --data-urlencode "token=$token" \
+              --data-urlencode "name=$app" | jq -c '.response.config // "{}" | fromjson')
+            merged=$(jq -n --argjson current "$current" --argjson wanted "$wanted" '$current * $wanted')
+            if [ "$(jq -S . <<<"$merged")" != "$(jq -S . <<<"$current")" ]; then
+              call apps/config/set "token=$token" "name=$app" "config=$(jq . <<<"$merged")"
+              echo "app $app: config set ($(jq -r 'keys | join(", ")' <<<"$wanted"))"
+            fi
+          fi
+        done
       fi
 
       zone=$(jq -r .zone "$sync")
@@ -206,6 +242,31 @@ in
         separated, booleans true/false. Sent on every deploy, so they win over
         changes made in the web UI; settings not listed here are left alone.
         When `blockListUrls` changes, the lists are downloaded straight away.
+      '';
+    };
+
+    apps = mkOption {
+      type = types.attrsOf (types.submodule {
+        options.config = mkOption {
+          type = types.nullOr (pkgs.formats.json { }).type;
+          default = null;
+          description = ''
+            Keys to set in the app's `dnsApp.config` (its Config button in the
+            web UI). Merged into the app's current config on every deploy, so
+            keys not given keep the app's defaults or what was set in the web
+            UI. `null` leaves the config alone.
+          '';
+        };
+      });
+      default = { };
+      example = lib.literalExpression ''
+        { "Query Logs (Sqlite)".config = { maxLogDays = 30; maxLogRecords = 0; }; }
+      '';
+      description = ''
+        DNS apps, by their name in the DNS App Store (the web UI's Apps >
+        App Store). Each is installed on deploy if it isn't already, at the
+        version the store gives for this server. Technitium keeps installed
+        apps updated itself. Never uninstalled: remove old ones in the web UI.
       '';
     };
 

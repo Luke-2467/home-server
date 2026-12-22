@@ -36,6 +36,15 @@
       ];
     };
 
+    # Query logging: the web UI's Logs > Query Logs page needs a query logger
+    # app. This one keeps them in a Sqlite file on each server (its own
+    # queries only). Kept 7 days, at most a million rows (the app's own
+    # default of 10,000 rows is only a few hours of a home network).
+    apps."Query Logs (Sqlite)".config = {
+      maxLogDays = 7;
+      maxLogRecords = 1000000;
+    };
+
     # AdGuard's DNS rewrites: these names get the LAN address, not their
     # public one (other names under them still resolve as usual).
     overrides = {

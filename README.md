@@ -28,7 +28,9 @@ Laid out like [zer0-hour/fleet](https://github.com/zer0-hour/fleet).
   - `fleet.apps.technitium`: Technitium DNS. Builds the `home.arpa` zone from
     `hosts.nix` (an A and PTR record per host with an IP, a CNAME per alias)
     through its API on every deploy, applies `settings` (any Technitium
-    setting by its API name: forwarders, recursion, block lists...), and makes a random
+    setting by its API name: forwarders, recursion, block lists...), installs
+    DNS apps from its App Store (`apps`, with their config; both servers run
+    Query Logs (Sqlite) for the Query Logs page), and makes a random
     admin password on the CT before the first start
     (`sudo cat /var/lib/technitium-admin-password`). Runs on `technitium`
     and `technitium2`, both importing `hosts/shared/technitium.nix`.
