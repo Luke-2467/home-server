@@ -1,5 +1,5 @@
 # Shared by every host.
-{ lib, ... }:
+{ lib, hosts, ... }:
 let
   readKey = file: lib.removeSuffix "\n" (builtins.readFile file);
 
@@ -91,4 +91,9 @@ in
   # ============================================================================
 
   time.timeZone = "Australia/Sydney";
+
+  # DNS: the AdGuards, like every other LAN machine. Proxmox's --nameserver
+  # never reaches a NixOS CT (manageNetwork = false), so without this
+  # systemd-resolved fell back to public resolvers and bypassed AdGuard.
+  networking.nameservers = [ hosts.adguard.ip hosts.adguard2.ip ];
 }

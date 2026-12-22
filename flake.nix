@@ -65,7 +65,10 @@
           modules = [
             ./hosts/common.nix
             ./modules/profiles/lxc.nix
-            { system.stateVersion = "27.05"; }
+            {
+              system.stateVersion = "27.05";
+              _module.args.hosts = hosts; # hosts/common.nix reads the DNS servers from it
+            }
           ];
         }).config.system.build.image;
 
