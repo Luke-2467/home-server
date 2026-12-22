@@ -92,8 +92,9 @@ in
 
   time.timeZone = "Australia/Sydney";
 
-  # DNS: the AdGuards, like every other LAN machine. Proxmox's --nameserver
+  # DNS: the two Technitium servers (on the old AdGuard addresses), like every
+  # other LAN machine. Proxmox's --nameserver
   # never reaches a NixOS CT (manageNetwork = false), so without this
-  # systemd-resolved fell back to public resolvers and bypassed AdGuard.
-  networking.nameservers = [ hosts.adguard.ip hosts.adguard2.ip ];
+  # systemd-resolved fell back to public resolvers and bypassed the LAN DNS.
+  networking.nameservers = [ hosts.technitium.ip hosts.technitium2.ip ];
 }

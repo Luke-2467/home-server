@@ -60,22 +60,24 @@
   # DNS
   # ============================================================================
 
+  # Replaced by Technitium on 2026-12-22: technitium took over adguard's
+  # address (.118, "DNS 1") and technitium2 adguard2's (.103, "DNS 2").
   adguard = {
-    ip = "192.168.1.118"; # DNS 1
+    ip = null;
     kind = "lxc";
     os = "other";
     proxmox.vmid = 117;
   };
 
   adguard2 = {
-    ip = "192.168.1.103"; # DNS 2, synced from adguard
+    ip = null;
     kind = "lxc";
     os = "other";
     proxmox.vmid = 118;
   };
 
   unbound = {
-    ip = "192.168.1.123"; # upstream for AdGuard
+    ip = "192.168.1.123"; # was AdGuard's upstream; unused since Technitium (resolves itself)
     kind = "lxc";
     os = "other";
     proxmox.vmid = 103;
@@ -254,10 +256,10 @@
     };
   };
 
-  # Technitium DNS (fleet.apps.technitium), the planned AdGuard replacement.
-  # VMID 124 and the address checked free on 2026-12-22 (no ARP reply from Tiny).
+  # Technitium DNS (fleet.apps.technitium), "DNS 1": replaced AdGuard on
+  # 2026-12-22 and took over its address (was .110). The router hands it out.
   technitium = {
-    ip = "192.168.1.110";
+    ip = "192.168.1.118";
     user = "deploy";
     kind = "lxc";
     os = "nixos";
@@ -274,10 +276,10 @@
   };
 
   # Second Technitium, same config (hosts/shared/technitium.nix), so DNS keeps
-  # working while the other restarts. VMID 125 and the address checked free on
-  # 2026-12-22 (no guest config, ping or ARP reply from Tiny).
+  # working while the other restarts. "DNS 2": took over adguard2's address
+  # on 2026-12-22 (was .111).
   technitium2 = {
-    ip = "192.168.1.111";
+    ip = "192.168.1.103";
     user = "deploy";
     kind = "lxc";
     os = "nixos";

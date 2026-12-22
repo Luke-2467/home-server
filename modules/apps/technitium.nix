@@ -9,7 +9,9 @@
 #   - on every deploy, through Technitium's HTTP API
 #     (technitium-dns-server-sync.service): `settings` (any of Technitium's
 #     own settings, by their API names), then the zone, with an A record (plus
-#     PTR) for every host and a CNAME for every alias
+#     PTR) for every host and a CNAME for every alias; `overrides` (names
+#     answered locally, like AdGuard's DNS rewrites); `blockedDomains` and
+#     `allowedDomains` (custom block and allow rules)
 # Records are added and updated, never deleted: remove old ones in the web UI.
 #
 # Admin password: by default the CT makes a random one before Technitium's
@@ -42,6 +44,7 @@ let
     settings = lib.mapAttrs (_: toFormValue) cfg.settings;
     zone = cfg.zone.name;
     inherit (cfg.zone) records aliases;
+    inherit (cfg) overrides blockedDomains allowedDomains;
   });
 
   syncScript = pkgs.writeShellApplication {
@@ -118,6 +121,32 @@ let
         done
 
       echo "zone $zone: $(jq '.records | length' "$sync") A records, $(jq '.aliases | length' "$sync") CNAMEs"
+
+      # Overrides: a Forwarder zone per name, forwarding to this server's own
+      # resolver, with an A record at the name itself. So the name gets the
+      # local address and every other name under it resolves as usual (as
+      # AdGuard's rewrites do; a Primary zone would hide its subdomains).
+      jq -r '.overrides | to_entries[] | "\(.key) \(.value)"' "$sync" |
+        while read -r name ip; do
+          if ! call zones/create "token=$token" "zone=$name" type=Forwarder \
+            initializeForwarder=true forwarder=this-server protocol=Udp \
+            dnssecValidation=true 2>/tmp/override-create.err; then
+            grep -q "already exists" /tmp/override-create.err || { cat /tmp/override-create.err >&2; exit 1; }
+          fi
+          call zones/records/add "token=$token" "zone=$name" "domain=$name" \
+            type=A "ipAddress=$ip" overwrite=true
+        done
+
+      # Custom rules: blocked and allowed domains (each covers its subdomains;
+      # allowed wins over the block lists).
+      jq -r '.blockedDomains[]' "$sync" | while read -r domain; do
+        call blocked/add "token=$token" "domain=$domain"
+      done
+      jq -r '.allowedDomains[]' "$sync" | while read -r domain; do
+        call allowed/add "token=$token" "domain=$domain"
+      done
+
+      echo "overrides: $(jq '.overrides | length' "$sync"), blocked: $(jq '.blockedDomains | length' "$sync"), allowed: $(jq '.allowedDomains | length' "$sync")"
     '';
   };
 in
@@ -178,6 +207,32 @@ in
         changes made in the web UI; settings not listed here are left alone.
         When `blockListUrls` changes, the lists are downloaded straight away.
       '';
+    };
+
+    overrides = mkOption {
+      type = types.attrsOf types.str;
+      default = { };
+      example = lib.literalExpression ''{ "house-internal.duckdns.org" = hosts.caddy.ip; }'';
+      description = ''
+        Names answered with a local IPv4 address instead of their public one,
+        like AdGuard's DNS rewrites: name to address. Only the name itself is
+        overridden; other names under it resolve as usual. Added or updated
+        on every deploy, never deleted (remove old ones in the web UI).
+      '';
+    };
+
+    blockedDomains = mkOption {
+      type = types.listOf types.str;
+      default = [ ];
+      example = [ "flowplayer.com" ];
+      description = "Domains always blocked (with their subdomains). Added on every deploy, never removed.";
+    };
+
+    allowedDomains = mkOption {
+      type = types.listOf types.str;
+      default = [ ];
+      example = [ "pubads.g.doubleclick.net" ];
+      description = "Domains never blocked, even if a block list has them (with their subdomains). Added on every deploy, never removed.";
     };
 
     zone = {

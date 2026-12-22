@@ -1,8 +1,9 @@
 # The Technitium DNS setup shared by both servers, technitium (CT 124) and
 # technitium2 (CT 125), so they always answer the same way. Each builds the
 # same zone from hosts.nix and gets the same settings on every deploy, so
-# they need no syncing between them.
-{ ... }:
+# they need no syncing between them. Replaced AdGuard (2026-12-22): they took
+# over its addresses, its DNS rewrites (`overrides`) and its custom rules.
+{ hosts, ... }:
 {
   # Admin password (one per server): sudo cat /var/lib/technitium-admin-password
   fleet.apps.technitium = {
@@ -19,7 +20,6 @@
       # itself, from the root servers (no Unbound, Cloudflare or other public
       # resolver). The empty list also clears forwarders set earlier.
       # To forward to Unbound instead: forwarders = [ hosts.unbound.ip ];
-      # (and add `hosts` to this file's arguments).
       forwarders = [ ];
 
       # Answer any client, not only private addresses (e.g. Tailscale's
@@ -29,9 +29,24 @@
       # Ad blocking. Downloaded when this list changes, then daily.
       enableBlocking = true;
       blockListUrls = [
+        # AdGuard's own list, as AdGuard used.
+        "https://adguardteam.github.io/HostlistsRegistry/assets/filter_1.txt"
         "https://blocklistproject.github.io/Lists/ads.txt"
         "https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts"
       ];
     };
+
+    # AdGuard's DNS rewrites: these names get the LAN address, not their
+    # public one (other names under them still resolve as usual).
+    overrides = {
+      "house-internal.duckdns.org" = hosts.caddy.ip;
+      "house-private.duckdns.org" = hosts.caddy.ip;
+      "house-secret.duckdns.org" = hosts.pivpn.ip; # the WireGuard endpoint name
+      "ntfy.house-internal" = hosts.ntfy.ip;
+    };
+
+    # AdGuard's custom rules.
+    blockedDomains = [ "flowplayer.com" ];
+    allowedDomains = [ "10.com.au" "pubads.g.doubleclick.net" ];
   };
 }

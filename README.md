@@ -63,7 +63,7 @@ config under `mkIf cfg.enable`. List it in `modules/default.nix`.
 Upload `result/tarball/*.tar.xz` to Tiny's `local:vztmpl`, named as
 `proxmox.template` in `hosts.nix`, then create the CT by hand on Tiny. Fill in
 the `<…>` values from the host's entry in `hosts.nix` (gateway from `router`,
-DNS from `adguard` and `adguard2`):
+DNS from `technitium` and `technitium2`):
 
     nix eval --json --file hosts.nix <name>     # that host's values
 
@@ -72,7 +72,7 @@ DNS from `adguard` and `adguard2`):
       --cores <cores> --memory <memory> --swap <swap> \
       --rootfs local-lvm:<disk> \
       --net0 name=eth0,bridge=vmbr0,ip=<ip>/24,gw=<router ip> \
-      --nameserver '<adguard ip> <adguard2 ip>' \
+      --nameserver '<technitium ip> <technitium2 ip>' \
       --tags '<tags joined with ;>' \
       --cmode console --onboot 1 --start 0
 
