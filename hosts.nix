@@ -4,7 +4,8 @@
 # become <name>.home.arpa (names from the homelab docs' plan-dns-names.md).
 #
 #   ip       LAN address (/24), or null for a DHCP machine (left out of DNS).
-#            Static addresses go in .2-.149; the router's DHCP range is .150-.250.
+#            The LAN range is .100-.250: static addresses go in .100-.149, the
+#            router's DHCP pool is .150-.250.
 #   aliases  extra DNS names for it (CNAMEs in home.arpa)
 #   user     user Colmena logs in as
 #   kind     "lxc", "vm", "physical" or "laptop". For NixOS hosts, "lxc" adds
