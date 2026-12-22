@@ -4,6 +4,7 @@
 {
   imports = [
     ./infra/colmena-hub.nix
+    ./infra/auto-update.nix
     ./apps/ntfy.nix
     ./apps/technitium.nix
   ];

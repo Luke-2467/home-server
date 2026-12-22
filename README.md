@@ -22,6 +22,8 @@ Laid out like [zer0-hour/fleet](https://github.com/zer0-hour/fleet).
   `fleet.<category>.<service>` with an `enable` option.
   - `fleet.infra.colmenaHub`: the deploying host (git, passwordless sudo for
     wheel, luke as a trusted Nix user).
+  - `fleet.infra.autoUpdate`: weekly update of `flake.lock`, deployed to every
+    host and pushed by the hub (see Automatic updates).
   - `fleet.apps.ntfy`: self-hosted ntfy server.
   - `fleet.apps.technitium`: Technitium DNS. Builds the `home.arpa` zone from
     `hosts.nix` (an A and PTR record per host with an IP, a CNAME per alias)
@@ -82,6 +84,60 @@ NixOS CTs need `--ostype nixos`, `--unprivileged 1` and `--features nesting=1`.
     colmena apply --on colmena  # one host
     colmena apply --on @apps    # by tag
     colmena apply-local --sudo  # on the hub, for the hub itself
+
+## Automatic updates (`fleet.infra.autoUpdate`, on the hub)
+
+Every Sunday at 04:00 (`schedule`), the hub runs `home-server-auto-update`
+as luke in `~/home-server`:
+
+1. `git pull` and `nix flake update`.
+2. `colmena build`. If any host fails to build, the update is thrown away
+   and nothing is deployed.
+3. Commits `flake.lock` (as `colmena-hub`), then deploys one host at a time:
+   the other NixOS hosts, then those tagged `dns`, one by one. Each DNS server
+   must answer for its own `<name>.home.arpa` before the next starts, so one
+   is always up. The hub deploys itself last.
+4. Only if every deploy worked: pushes to GitHub, so the repo matches what
+   runs.
+5. Sends the result to ntfy, topic `homelab` (`ntfyTopic` in
+   `hosts/colmena/configuration.nix`).
+
+**If a deploy fails,** nothing is pushed. The update commit is kept on the
+hub's branch `auto-update/failed`, `main` goes back to GitHub's, and the alert
+names the hosts that already run the new lock. Fix it, then deploy by hand or
+wait for the next run, which retries. Commits pushed from elsewhere are
+deployed by the next run too.
+
+**It does nothing** (with an alert) if `~/home-server` on the hub has
+uncommitted changes or isn't on `main`, so don't leave edits there.
+
+### One-time setup, on the hub as luke
+
+1. **A key that can push to this repo only** (a GitHub deploy key; not
+   `~/.ssh/colmena`, which logs in to every host):
+
+       ssh-keygen -t ed25519 -N "" -C colmena-hub-push -f ~/.ssh/github-home-server
+       cat ~/.ssh/github-home-server.pub
+
+   On GitHub: the repo's Settings > Deploy keys > Add deploy key, paste the
+   `.pub` line, tick **Allow write access**.
+2. **Subscribe to the results** in the ntfy app: topic `homelab` on your
+   ntfy server.
+3. **Deploy the hub** so it has the timer: `git pull`, then
+   `nix develop -c colmena apply-local --sudo`.
+4. **Try it without deploying or pushing:** `home-server-auto-update --dry-run`
+   (updates the lock, builds every host, then puts the lock back).
+5. **First real run by hand**, watching the log:
+
+       sudo systemctl start --no-block home-server-auto-update
+       journalctl -fu home-server-auto-update
+
+   Every host's SSH key must already be in luke's `~/.ssh/known_hosts` on the
+   hub (log in once with `ssh deploy@<ip>`), since nobody is there to confirm
+   it.
+
+Check the timer: `systemctl list-timers home-server-auto-update`. Turn it off:
+`fleet.infra.autoUpdate.enable = false;` in `hosts/colmena/configuration.nix`.
 
 ## Secrets (Colmena deployment.keys)
 

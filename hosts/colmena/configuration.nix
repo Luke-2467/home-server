@@ -13,6 +13,12 @@
 
   fleet.infra.colmenaHub.enable = true;
 
+  # Weekly: update flake.lock, deploy every host, push (modules/infra/auto-update.nix).
+  fleet.infra.autoUpdate = {
+    enable = true;
+    ntfyTopic = "homelab"; # results go to http://<ntfy>/homelab
+  };
+
   # Lets `colmena apply-local` deploy this host from itself.
   deployment.allowLocalDeployment = true;
 

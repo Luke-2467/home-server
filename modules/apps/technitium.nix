@@ -163,12 +163,14 @@ in
     settings = mkOption {
       type = with types; attrsOf (oneOf [ str int bool (listOf str) ]);
       default = { };
-      example = {
-        forwarders = [ "192.168.1.123" ];
-        recursion = "Allow";
-        enableBlocking = true;
-        blockListUrls = [ "https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts" ];
-      };
+      example = lib.literalExpression ''
+        {
+          forwarders = [ hosts.unbound.ip ];
+          recursion = "Allow";
+          enableBlocking = true;
+          blockListUrls = [ "https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts" ];
+        }
+      '';
       description = ''
         Technitium settings, by the names of its API (`/api/settings/set`;
         the web UI's Settings page has the same ones). Lists become comma
