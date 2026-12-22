@@ -272,4 +272,24 @@
       onboot = true;
     };
   };
+
+  # Second Technitium, same config (hosts/shared/technitium.nix), so DNS keeps
+  # working while the other restarts. VMID 125 and the address checked free on
+  # 2026-12-22 (no guest config, ping or ARP reply from Tiny).
+  technitium2 = {
+    ip = "192.168.1.111";
+    user = "deploy";
+    kind = "lxc";
+    os = "nixos";
+    tags = [ "lxc" "dns" "nixos" ];
+    proxmox = {
+      vmid = 125;
+      cores = 1;
+      memory = 1024; # MB
+      swap = 512; # MB
+      disk = 8; # GB
+      template = "nixos-lxc-base-2026-12-21.tar.xz"; # packages.lxc-base, sha256 c97291e0…8df9
+      onboot = true;
+    };
+  };
 }

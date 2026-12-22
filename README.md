@@ -15,6 +15,8 @@ Laid out like [zer0-hour/fleet](https://github.com/zer0-hour/fleet).
   timezone). Imports all of `modules/`.
 - `hosts/<name>/configuration.nix`: per host. Imports `../common.nix`, turns on
   the `fleet.*` modules it needs, sets `system.stateVersion`.
+- `hosts/shared/`: config shared by several hosts (`technitium.nix`: the DNS
+  setup of both Technitium servers).
 - `hosts/luke.pub`: luke's login key (surface's `~/.ssh/surface.pub`).
 - `modules/<category>/<service>.nix`: reusable services, each under
   `fleet.<category>.<service>` with an `enable` option.
@@ -26,8 +28,8 @@ Laid out like [zer0-hour/fleet](https://github.com/zer0-hour/fleet).
     through its API on every deploy, applies `settings` (any Technitium
     setting by its API name: forwarders, recursion, block lists...), and makes a random
     admin password on the CT before the first start
-    (`sudo cat /var/lib/technitium-admin-password`). Not enabled on any host
-    yet.
+    (`sudo cat /var/lib/technitium-admin-password`). Runs on `technitium`
+    and `technitium2`, both importing `hosts/shared/technitium.nix`.
 - `modules/profiles/`: what kind of machine it is. `lxc.nix` is added by
   `flake.nix` to every `kind = "lxc"` host; a `vm.nix` can sit beside it.
 
