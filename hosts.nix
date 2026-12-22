@@ -80,12 +80,13 @@
     proxmox.vmid = 103;
   };
 
-  # Planned AdGuard replacement; on DHCP until it gets a static address.
-  technitium = {
+  # Old Debian Technitium (community script), stopped. Replaced by the NixOS
+  # CT 124 below; delete once that one is in use.
+  technitiumdns = {
     ip = null;
     kind = "lxc";
     os = "other";
-    proxmox.vmid = 119; # Proxmox name technitiumdns
+    proxmox.vmid = 119;
   };
 
   # ============================================================================
@@ -245,6 +246,25 @@
       vmid = 123;
       cores = 1;
       memory = 512; # MB
+      swap = 512; # MB
+      disk = 8; # GB
+      template = "nixos-lxc-base-2026-12-21.tar.xz"; # packages.lxc-base, sha256 c97291e0…8df9
+      onboot = true;
+    };
+  };
+
+  # Technitium DNS (fleet.apps.technitium), the planned AdGuard replacement.
+  # VMID 124 and the address checked free on 2026-12-22 (no ARP reply from Tiny).
+  technitium = {
+    ip = "192.168.1.110";
+    user = "deploy";
+    kind = "lxc";
+    os = "nixos";
+    tags = [ "lxc" "dns" "nixos" ];
+    proxmox = {
+      vmid = 124;
+      cores = 1;
+      memory = 1024; # MB
       swap = 512; # MB
       disk = 8; # GB
       template = "nixos-lxc-base-2026-12-21.tar.xz"; # packages.lxc-base, sha256 c97291e0…8df9
