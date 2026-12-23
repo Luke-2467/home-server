@@ -319,7 +319,7 @@
   };
 
   # Caddy split in two (fleet.apps.caddy, hosts/shared/caddy.nix), to replace
-  # CT 105. Not created yet. .110 and .111 were freed when technitium and
+  # CT 105. Created 2026-12-23. .110 and .111 were freed when technitium and
   # technitium2 moved to .118 and .103 (2026-12-22).
   caddy-internal = {
     ip = "192.168.1.110"; # LAN sites, *.house-internal.duckdns.org
@@ -327,7 +327,6 @@
     kind = "lxc";
     os = "nixos";
     tags = [ "lxc" "proxy" "nixos" ];
-    created = false;
     proxmox = {
       vmid = 126;
       cores = 1;
@@ -345,7 +344,6 @@
     kind = "lxc";
     os = "nixos";
     tags = [ "lxc" "proxy" "nixos" ];
-    created = false;
     proxmox = {
       vmid = 127;
       cores = 1;

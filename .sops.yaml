@@ -14,9 +14,9 @@ keys:
   - &technitium age17f9kw4rvem5l4nuplnrq5d9j8dmnkfc8acdnecwxfputtdl33uhqfv2jtu # 192.168.1.118
   - &technitium2 age1q09ucz2cv22rmhfcp2cef959n9ay437qy0xfm7gckvavdn749gmstftc8w # 192.168.1.103
   - &colmena age1cknvfynd3yd9ch5z5qlzszs55kdczelt4rjy67cga3uv327uaqdqr2vsnl # 192.168.1.102, the hub's host key
-  # Not created yet; fill in when the CT exists:
-  # - &caddy-internal age1...   # 192.168.1.110
-  # - &caddy-external age1...   # 192.168.1.111
+  # Caddy CTs, created 2026-12-23:
+  - &caddy-internal age1k2h887zup2424khm00nj4mxcj2kkvprn2lesmvr4s2fss45z25ms0vv5m6 # 192.168.1.110
+  - &caddy-external age12we3s0g4ax5vk070rafuge3v3crwhayw5j3470euel7es3czr93sp07037 # 192.168.1.111
 
 creation_rules:
   # Secrets used by several hosts: DuckDNS token and CrowdSec key (both Caddy hosts).
@@ -25,8 +25,8 @@ creation_rules:
       - age:
           - *luke
           - *hub
-          # - *caddy-internal
-          # - *caddy-external
+          - *caddy-internal
+          - *caddy-external
 
   # One file per host that needs its own secrets: hosts/<name>/secrets.yaml.
   # Add a rule per host, with its key:
