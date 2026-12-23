@@ -358,9 +358,12 @@ in
       after = [ "technitium-dns-server.service" ];
       serviceConfig = {
         Type = "oneshot";
-        # Stays "active", so a deploy that changes the settings or records
-        # runs it again.
-        RemainAfterExit = true;
+        # Not RemainAfterExit: the unit goes inactive once done, and every
+        # deploy (switch-to-configuration starts multi-user.target again)
+        # starts it again, even with no changes. So anything deleted by hand
+        # in the web UI (a zone, record or setting it manages) comes back on
+        # the next deploy, as well as at boot.
+        RemainAfterExit = false;
         ExecStart = "${syncScript}/bin/technitium-dns-server-sync";
         PrivateTmp = true;
       };
