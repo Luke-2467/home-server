@@ -10,13 +10,19 @@ Laid out like [zer0-hour/fleet](https://github.com/zer0-hour/fleet).
   record of its Proxmox settings (VMID, cores, memory, disk, template). Only
   `os = "nixos"` hosts become Colmena nodes. Every machine in the
   homelab is listed (DHCP ones with `ip = null`); entry names are their DNS
-  names (`<name>.home.arpa`).
+  names (`<name>.home.arpa`). A host's `services` list what it serves and on
+  which port (e.g. `mediaserver.services.radarr = 7878`); Caddy's sites name
+  them as `"mediaserver.radarr"`, so ports are written once too.
+- `lib/service.nix`: looks a `"<host>.<service>"` up in `hosts.nix` and gives
+  its IP, port and proxy address.
 - `hosts/common.nix`: every host (deploy and luke users, sshd, nix settings,
   timezone). Imports all of `modules/`.
 - `hosts/<name>/configuration.nix`: per host. Imports `../common.nix`, turns on
   the `fleet.*` modules it needs, sets `system.stateVersion`.
 - `hosts/shared/`: config shared by several hosts (`technitium.nix`: the DNS
-  setup of both Technitium servers).
+  setup of both Technitium servers; `caddy.nix`; `secrets.yaml`: secrets
+  several hosts use).
+- `hosts/<name>/secrets.yaml`, `.sops.yaml`: encrypted secrets (see Secrets).
 - `hosts/luke.pub`: luke's login key (surface's `~/.ssh/surface.pub`).
 - `modules/<category>/<service>.nix`: reusable services, each under
   `fleet.<category>.<service>` with an `enable` option.
@@ -34,6 +40,12 @@ Laid out like [zer0-hour/fleet](https://github.com/zer0-hour/fleet).
     admin password on the CT before the first start
     (`sudo cat /var/lib/technitium-admin-password`). Runs on `technitium`
     and `technitium2`, both importing `hosts/shared/technitium.nix`.
+  - `fleet.apps.caddy`: Caddy built with the DuckDNS, CrowdSec and
+    geolocation plugins. `proxies` makes simple `<name>.<domain>` sites under
+    one wildcard certificate; `extraConfig` takes raw site blocks. Runs on
+    `caddy-internal` (LAN sites) and `caddy-external` (Jellyfin from the
+    internet), both importing `hosts/shared/caddy.nix`. They replace CT 105
+    and are not created yet (`created = false` in `hosts.nix`).
 - `modules/profiles/`: what kind of machine it is. `lxc.nix` is added by
   `flake.nix` to every `kind = "lxc"` host; a `vm.nix` can sit beside it.
 
@@ -141,20 +153,66 @@ uncommitted changes or isn't on `main`, so don't leave edits there.
 Check the timer: `systemctl list-timers home-server-auto-update`. Turn it off:
 `fleet.infra.autoUpdate.enable = false;` in `hosts/colmena/configuration.nix`.
 
-## Secrets (Colmena deployment.keys)
+## Secrets (sops-nix)
 
-Secrets are committed **encrypted** with [age](https://age-encryption.org) in
-`secrets/*.age`, so they're safe in a public repo. They're encrypted to SSH
-public keys: luke's (`hosts/luke.pub`) and the hub's (`secrets/recipients/colmena.pub`).
+Secrets are committed **encrypted** with [sops](https://github.com/getsops/sops)
+and installed by [sops-nix](https://github.com/Mic92/sops-nix), so they're safe
+in a public repo:
 
-On `colmena apply`, the deploying machine decrypts each secret listed in a
-host's `deployment.keys` and uploads it to `/var/lib/colmena-keys/` on that
-host (root-only, on disk, so it survives reboots). Hosts never hold a
-decryption key. Deploying from the Surface: `AGE_IDENTITY=~/.ssh/surface colmena apply …`.
+- `hosts/<name>/secrets.yaml`: one host's own secrets, only for hosts that
+  need any (none yet; ntfy's goes here once logins are on).
+- `hosts/shared/secrets.yaml`: secrets several hosts use, written once (the
+  DuckDNS token and CrowdSec key, used by both Caddy hosts).
+- `.sops.yaml`: who can decrypt each file. luke (`hosts/luke.pub`) and the hub
+  (`secrets/recipients/colmena.pub`) can open them all, with their SSH keys;
+  each host can open the files it uses.
+
+Each host decrypts its secrets itself at activation, with its SSH host key
+(`/etc/ssh/ssh_host_ed25519_key`), into `/run/secrets/` (root only, never the
+Nix store). Colmena only copies the encrypted files, so any machine can deploy.
 
     nix develop
-    secrets/edit.sh ntfy-auth.env.age      # create or edit, then git add
-    secrets/edit.sh -r ntfy-auth.env.age   # re-encrypt after changing recipients
+    export SOPS_AGE_SSH_PRIVATE_KEY_FILE=~/.ssh/surface   # on the hub: ~/.ssh/colmena
+    sops edit hosts/shared/secrets.yaml                   # edit, then git add
+
+**Adding a host as a recipient** (needed before its first deploy that uses
+secrets, or activation can't decrypt them):
+
+1. Its age key, from its SSH host key: `ssh-keyscan -t ed25519 <ip> | ssh-to-age`
+2. Add it under `keys:` in `.sops.yaml` and to the rule of each file it uses.
+3. Re-encrypt those files for the new key list: `sops updatekeys <file>`
+
+A new host's own file: add a rule for `hosts/<name>/secrets.yaml` in
+`.sops.yaml` (copy the commented ntfy one), then `sops edit hosts/<name>/secrets.yaml`.
+
+`secrets/edit.sh` and `secrets/*.age` are the old setup (age with Colmena
+`deployment.keys`), superseded by sops; no secrets were ever stored that way,
+so `secrets/edit.sh` can go. Keep `secrets/recipients/colmena.pub`: it's the
+hub's public key.
+
+### Still to do (as of 2026-12-23)
+
+`.sops.yaml` already has the age keys of ntfy, technitium, technitium2 and the
+hub (read from their SSH host keys on 2026-12-23).
+
+1. **Fill in the Caddy secrets** (luke, with his own key; the file holds
+   placeholders until then):
+
+       export SOPS_AGE_SSH_PRIVATE_KEY_FILE=~/.ssh/surface
+       sops edit hosts/shared/secrets.yaml   # duckdns_api_token, crowdsec_api_key
+
+2. **When CTs 126 and 127 exist**, before deploying either one:
+
+       ssh-keyscan -t ed25519 192.168.1.110 | ssh-to-age   # caddy-internal
+       ssh-keyscan -t ed25519 192.168.1.111 | ssh-to-age   # caddy-external
+
+   Put each key in `.sops.yaml` (uncomment `&caddy-internal` / `&caddy-external`
+   under `keys:` and in the shared file's rule), then
+   `sops updatekeys hosts/shared/secrets.yaml`. Without this the host can't
+   decrypt its secrets and the deploy fails.
+
+3. **When ntfy gets logins:** uncomment ntfy's rule in `.sops.yaml` (its key
+   is already there), then `sops edit hosts/ntfy/secrets.yaml` (see ntfy below).
 
 ### ntfy
 
@@ -166,13 +224,32 @@ Caddy site), use a hard-to-guess topic name, and keep that name out of this repo
     curl -d "Backup failed on Tiny" http://<ntfy ip>/<topic>
 
 To turn logins on later: access rules are plain Nix (`fleet.apps.ntfy.access`),
-users and tokens go in `secrets/ntfy-auth.env.age`, one line each, values in
-single quotes. Then set `defaultAccess = "deny-all"`.
+users and tokens go in `hosts/ntfy/secrets.yaml` (uncomment ntfy's rule in
+`.sops.yaml` first, see above). Then set `defaultAccess = "deny-all"`.
 
-    NTFY_AUTH_USERS='luke:<hash>:admin,phone:<hash>:user,tiny:<hash>:user'
-    NTFY_AUTH_TOKENS='tiny:<token>:Tiny alerts'
+    ntfy_auth_users: luke:<hash>:admin,phone:<hash>:user,tiny:<hash>:user
+    ntfy_auth_tokens: tiny:<token>:Tiny alerts
 
 Make each hash with `ntfy user hash` and the token with `ntfy token generate`.
+
+### Caddy
+
+Both Caddy hosts read `hosts/shared/secrets.yaml` (the same values as CT 105's
+`/etc/caddy/.env`); it holds placeholders until filled in:
+
+    duckdns_api_token: <token>   # both hosts
+    crowdsec_api_key: <key>      # caddy-external only
+
+caddy-internal and caddy-external aren't recipients yet (their CTs don't
+exist): add their keys to `.sops.yaml` and run `sops updatekeys
+hosts/shared/secrets.yaml` before deploying them.
+
+Caddy is built with plugins (`modules/apps/caddy.nix`), pinned by a hash of
+their sources. When nixpkgs moves to a new Caddy version that hash changes and
+the Caddy hosts fail to build (once they're no longer `created = false`, this
+also stops the weekly update). To refresh it, set `hash = lib.fakeHash;`, run
+`nix build .#nixosConfigurations.caddy-internal.config.services.caddy.package`,
+and paste the `got:` hash it reports.
 
 ## Later: creating CTs and VMs from `hosts.nix`
 
@@ -188,6 +265,20 @@ have them created from `hosts.nix` as well, the closest existing project is
 - Secrets use sops-nix; OpenTofu state goes to S3 by default (Postgres or local
   also work).
 
-Adopting it would replace this repo's own host layout and its
-`deployment.keys` secrets, so it's a reference for now, not a dependency.
+Adopting it would replace this repo's own host layout (its secrets use
+sops-nix too), so it's a reference for now, not a dependency.
 It's a small project (2 stars as of 2026-12-21).
+
+### Future plan: host keys with terranix (not done)
+
+terranix (or OpenTofu) creating a CT won't add its key to `.sops.yaml` by
+itself: a new CT makes its own SSH host key on first boot, so its age key
+isn't known until it's running, and its first deploy can't decrypt secrets.
+The plan, if terranix is added:
+
+1. Generate the CT's SSH host key ahead of time (`ssh-keygen -t ed25519`),
+   and keep the private key encrypted with sops (never in plain text in the repo).
+2. Put its age key (`ssh-to-age < key.pub`) in `.sops.yaml` and run
+   `sops updatekeys` on the files the host uses, before the CT exists.
+3. Have terranix create the CT with that key already in
+   `/etc/ssh/ssh_host_ed25519_key`, so secrets work on the first deploy.

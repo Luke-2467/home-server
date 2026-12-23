@@ -18,8 +18,8 @@ in
       default = "~/.ssh/colmena";
       description = ''
         Private key used to log in as the deploy user on other hosts. Its
-        public half is secrets/recipients/colmena.pub (also the key secrets
-        are encrypted to). No passphrase, so deploys run unattended.
+        public half is secrets/recipients/colmena.pub (also a .sops.yaml
+        recipient, so the hub can edit secrets). No passphrase, so deploys run unattended.
       '';
     };
   };
@@ -31,8 +31,8 @@ in
   # deployment.allowLocalDeployment is a Colmena option, so it is set in the
   # host's configuration.nix, not here (packages.lxc-base has no Colmena options).
   config = mkIf cfg.enable {
-    # age decrypts secrets for deployment.keys (also in the dev shell).
-    environment.systemPackages = [ pkgs.git pkgs.age ];
+    # sops edits secrets from the hub (its key is a .sops.yaml recipient).
+    environment.systemPackages = [ pkgs.git pkgs.sops ];
 
     # Only on the hub: luke runs colmena apply-local --sudo here.
     security.sudo.wheelNeedsPassword = false;

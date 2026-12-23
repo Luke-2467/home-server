@@ -7,12 +7,19 @@
 #            The LAN range is .100-.250: static addresses go in .100-.149, the
 #            router's DHCP pool is .150-.250.
 #   aliases  extra DNS names for it (CNAMEs in home.arpa)
+#   services what it serves, by name: a port, or { port = ...; https = true; }
+#            for one that serves HTTPS itself (self-signed). Caddy finds its
+#            upstreams here as "<host>.<service>" (lib/service.nix), e.g.
+#            "mediaserver.radarr"; "web" is a host's web UI.
 #   user     user Colmena logs in as
 #   kind     "lxc", "vm", "physical" or "laptop". For NixOS hosts, "lxc" adds
 #            modules/profiles/lxc.nix; later also "vm".
 #   os       "nixos" makes it a Colmena node; anything else is inventory only
 #            (claude and the laptops run NixOS, but from ~/.config/nixos)
 #   tags     Colmena deployment tags, and the CT's Proxmox tags
+#   created  false for a NixOS host whose CT doesn't exist yet: it builds with
+#            `colmena build`, but the hub's automatic update neither builds nor
+#            deploys it. Remove the line once the CT is up.
 #   proxmox  the guest on Tiny. For Colmena nodes, a record of how it was
 #            created by hand (sizes in MB / GB), used to fill in the pct create
 #            command in README.md; for the others only the VMID.
@@ -24,13 +31,15 @@
   # ============================================================================
 
   router = {
-    ip = "192.168.1.1"; # TP-Link VX420-G2v, web UI on :8000
+    ip = "192.168.1.1"; # TP-Link VX420-G2v
+    services.web = 8000;
     kind = "physical";
     os = "other";
   };
 
   proxmox = {
-    ip = "192.168.1.104"; # Proxmox host Tiny, web UI on :8006
+    ip = "192.168.1.104"; # Proxmox host Tiny
+    services.web = { port = 8006; https = true; };
     aliases = [ "tiny" ];
     kind = "physical";
     os = "other";
@@ -38,6 +47,7 @@
 
   nas = {
     ip = "192.168.1.108"; # OMV NAS tinyNAS (also Tailscale "omv")
+    services.web = 80; # OMV
     aliases = [ "tinynas" ];
     kind = "physical";
     os = "other";
@@ -112,6 +122,14 @@
 
   mediaserver = {
     ip = "192.168.1.101"; # media stack (docker compose, Portainer)
+    services = {
+      seerr = 5055;
+      qbittorrent = 8701;
+      radarr = 7878;
+      sonarr = 8989;
+      lidarr = 8686;
+      prowlarr = 9696;
+    };
     kind = "vm";
     os = "other";
     proxmox.vmid = 102;
@@ -132,7 +150,8 @@
   };
 
   jellyfin = {
-    ip = "192.168.1.124"; # web UI on :8096
+    ip = "192.168.1.124";
+    services.jellyfin = 8096;
     kind = "lxc";
     os = "other";
     proxmox.vmid = 106;
@@ -183,6 +202,7 @@
 
   crowdsec = {
     ip = "192.168.1.115"; # intrusion prevention for Caddy
+    services.lapi = 8080; # CrowdSec local API, used by the Caddy bouncer
     kind = "lxc";
     os = "other";
     proxmox.vmid = 113;
@@ -197,6 +217,7 @@
 
   vaultwarden = {
     ip = "192.168.1.138";
+    services.web = { port = 8000; https = true; }; # Vaultwarden
     kind = "lxc";
     os = "other";
     proxmox.vmid = 115;
@@ -260,6 +281,7 @@
   # 2026-12-22 and took over its address (was .110). The router hands it out.
   technitium = {
     ip = "192.168.1.118";
+    services.web = 5380; # Technitium web UI
     user = "deploy";
     kind = "lxc";
     os = "nixos";
@@ -280,6 +302,7 @@
   # on 2026-12-22 (was .111).
   technitium2 = {
     ip = "192.168.1.103";
+    services.web = 5380; # Technitium web UI
     user = "deploy";
     kind = "lxc";
     os = "nixos";
@@ -288,6 +311,45 @@
       vmid = 125;
       cores = 1;
       memory = 1024; # MB
+      swap = 512; # MB
+      disk = 8; # GB
+      template = "nixos-lxc-base-2026-12-21.tar.xz"; # packages.lxc-base, sha256 c97291e0…8df9
+      onboot = true;
+    };
+  };
+
+  # Caddy split in two (fleet.apps.caddy, hosts/shared/caddy.nix), to replace
+  # CT 105. Not created yet. .110 and .111 were freed when technitium and
+  # technitium2 moved to .118 and .103 (2026-12-22).
+  caddy-internal = {
+    ip = "192.168.1.110"; # LAN sites, *.house-internal.duckdns.org
+    user = "deploy";
+    kind = "lxc";
+    os = "nixos";
+    tags = [ "lxc" "proxy" "nixos" ];
+    created = false;
+    proxmox = {
+      vmid = 126;
+      cores = 1;
+      memory = 512; # MB
+      swap = 512; # MB
+      disk = 8; # GB
+      template = "nixos-lxc-base-2026-12-21.tar.xz"; # packages.lxc-base, sha256 c97291e0…8df9
+      onboot = true;
+    };
+  };
+
+  caddy-external = {
+    ip = "192.168.1.111"; # internet-facing: Jellyfin at house-private.duckdns.org
+    user = "deploy";
+    kind = "lxc";
+    os = "nixos";
+    tags = [ "lxc" "proxy" "nixos" ];
+    created = false;
+    proxmox = {
+      vmid = 127;
+      cores = 1;
+      memory = 512; # MB
       swap = 512; # MB
       disk = 8; # GB
       template = "nixos-lxc-base-2026-12-21.tar.xz"; # packages.lxc-base, sha256 c97291e0…8df9

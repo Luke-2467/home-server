@@ -78,10 +78,10 @@ in
     environmentFile = mkOption {
       type = types.nullOr types.path;
       default = null;
-      example = "/var/lib/colmena-keys/ntfy-auth";
+      example = "/run/secrets/rendered/ntfy-auth.env";
       description = ''
-        Secret env file with the declarative users and tokens, e.g. uploaded
-        by Colmena's deployment.keys (never a file in the Nix store):
+        Secret env file with the declarative users and tokens, e.g. written
+        by a sops-nix template (never a file in the Nix store):
           NTFY_AUTH_USERS=luke:<bcrypt>:admin,phone:<bcrypt>:user
           NTFY_AUTH_TOKENS=tiny:<tk_...>:Tiny alerts
         Make hashes with `ntfy user hash`, tokens with `ntfy token generate`.

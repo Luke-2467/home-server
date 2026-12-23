@@ -21,9 +21,11 @@ let
   cfg = config.fleet.infra.autoUpdate;
   inherit (lib) mkEnableOption mkIf mkOption types;
 
-  # The other NixOS hosts in deploy order: DNS servers last.
+  # The other NixOS hosts in deploy order: DNS servers last. Hosts marked
+  # created = false in hosts.nix are skipped: neither built nor deployed, so
+  # one that doesn't exist yet can't hold back the update.
   others = lib.filterAttrs
-    (name: host: (host.os or "") == "nixos" && name != config.networking.hostName)
+    (name: host: (host.os or "") == "nixos" && (host.created or true) && name != config.networking.hostName)
     hosts;
   isDns = host: lib.elem "dns" (host.tags or [ ]);
   order = lib.attrNames (lib.filterAttrs (_: h: !isDns h) others)
@@ -32,6 +34,8 @@ let
   deployList = lib.concatMapStringsSep "\n"
     (name: "${name} ${others.${name}.ip} ${if isDns others.${name} then "dns" else "-"}")
     order;
+  # Hosts the build step checks: those deployed, plus the hub.
+  buildOn = lib.concatStringsSep "," (order ++ [ config.networking.hostName ]);
 
   script = pkgs.writeShellApplication {
     name = "home-server-auto-update";
@@ -88,7 +92,7 @@ let
       fi
 
       echo "Building every host (nixpkgs $old -> $new)"
-      if ! colmena build; then
+      if ! colmena build --on ${lib.escapeShellArg buildOn}; then
         git checkout --quiet flake.lock
         fail "Build failed with nixpkgs $new; update discarded, nothing deployed. Last good: $old."
       fi

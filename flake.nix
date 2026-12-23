@@ -11,10 +11,16 @@
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.stable.follows = "nixpkgs";
     };
+
+    # Secrets: each host decrypts its own at activation, with its SSH host key.
+    sops-nix = {
+      url = "github:Mic92/sops-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
-    { self, nixpkgs, colmena, ... }:
+    { self, nixpkgs, colmena, sops-nix, ... }:
     let
       system = "x86_64-linux";
       lib = nixpkgs.lib;
@@ -29,6 +35,7 @@
       mkHost = name: host: {
         imports = [
           ./hosts/${name}/configuration.nix
+          sops-nix.nixosModules.sops # sops.* options (secrets); only Colmena nodes use them
         ] ++ lib.optional (host.kind == "lxc") ./modules/profiles/lxc.nix;
 
         networking.hostName = name;
@@ -75,7 +82,9 @@
       devShells.${system}.default = pkgs.mkShell {
         packages = [
           colmena.packages.${system}.colmena
-          pkgs.age # secrets/edit.sh, and the deployment.keys keyCommand
+          pkgs.sops # sops edit / sops updatekeys (see README, Secrets)
+          pkgs.ssh-to-age # a host's age key from its SSH host key
+          pkgs.age # the old secrets/edit.sh (superseded by sops)
           pkgs.ntfy-sh # ntfy user hash, ntfy token generate
         ];
       };

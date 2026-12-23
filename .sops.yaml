@@ -1,0 +1,38 @@
+# sops-nix: who can decrypt each secrets file. The first matching rule wins.
+#
+# People and the hub decrypt with their SSH keys (sops reads them directly):
+#   luke: hosts/luke.pub (~/.ssh/surface)   hub: secrets/recipients/colmena.pub
+# Hosts decrypt at activation with their SSH host key, as an age key:
+#   ssh-keyscan -t ed25519 <ip> | ssh-to-age
+# After adding or changing a key: sops updatekeys <file>   (see README, Secrets)
+keys:
+  - &luke ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBKa7KFsIMijkK6tlUh7Zn37GlKtwe/s3zjQAQaWFPvI
+  - &hub ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKVh2vM9ZIyzUhlRTL9iluyYPffUvoWX8Jyo0Ne2mSjp
+  # Host keys (ssh-keyscan -t ed25519 <ip> | ssh-to-age), read 2026-12-23.
+  # A host only needs to be in the rules of the files it uses.
+  - &ntfy age1esjssm4hla68euf5l9pj6g0u3ptkc09asm08eyf3fltynx6sjptqx2kfm5 # 192.168.1.107
+  - &technitium age17f9kw4rvem5l4nuplnrq5d9j8dmnkfc8acdnecwxfputtdl33uhqfv2jtu # 192.168.1.118
+  - &technitium2 age1q09ucz2cv22rmhfcp2cef959n9ay437qy0xfm7gckvavdn749gmstftc8w # 192.168.1.103
+  - &colmena age1cknvfynd3yd9ch5z5qlzszs55kdczelt4rjy67cga3uv327uaqdqr2vsnl # 192.168.1.102, the hub's host key
+  # Not created yet; fill in when the CT exists:
+  # - &caddy-internal age1...   # 192.168.1.110
+  # - &caddy-external age1...   # 192.168.1.111
+
+creation_rules:
+  # Secrets used by several hosts: DuckDNS token and CrowdSec key (both Caddy hosts).
+  - path_regex: ^hosts/shared/secrets\.yaml$
+    key_groups:
+      - age:
+          - *luke
+          - *hub
+          # - *caddy-internal
+          # - *caddy-external
+
+  # One file per host that needs its own secrets: hosts/<name>/secrets.yaml.
+  # Add a rule per host, with its key:
+  # - path_regex: ^hosts/ntfy/secrets\.yaml$
+  #   key_groups:
+  #     - age:
+  #         - *luke
+  #         - *hub
+  #         - *ntfy
