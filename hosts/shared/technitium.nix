@@ -48,14 +48,17 @@
     # AdGuard's DNS rewrites: these names get the LAN address, not their
     # public one (other names under them still resolve as usual).
     overrides = {
-      "house-internal.duckdns.org" = hosts.caddy.ip;
-      "house-private.duckdns.org" = hosts.caddy.ip;
+      "house-internal.duckdns.org" = hosts.caddy-internal.ip;
+      "house-private.duckdns.org" = hosts.caddy-external.ip;
       "house-secret.duckdns.org" = hosts.pivpn.ip; # the WireGuard endpoint name
       "ntfy.house-internal" = hosts.ntfy.ip;
     };
 
     # AdGuard's custom rules.
     blockedDomains = [ "flowplayer.com" ];
-    allowedDomains = [ "10.com.au" "pubads.g.doubleclick.net" ];
+    allowedDomains = [
+      "10.com.au"
+      "pubads.g.doubleclick.net"
+    ];
   };
 }
