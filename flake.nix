@@ -42,7 +42,11 @@
 
         # Every module can take `host` (this host's hosts.nix entry) and `hosts`
         # (all of them) as arguments, so IPs are only ever written in hosts.nix.
-        _module.args = { inherit host hosts; };
+        _module.args = {
+          inherit host hosts;
+          # The same colmena as the dev shell, for the hub (fleet.infra.colmenaHub).
+          colmenaPackage = colmena.packages.${system}.colmena;
+        };
 
         deployment = {
           targetHost = host.ip;
