@@ -3,7 +3,10 @@
 # from hosts.nix ("<host>.<service>"), which gives its IP and port.
 { hosts, ... }:
 {
-  imports = [ ../common.nix ../shared/caddy.nix ];
+  imports = [
+    ../common.nix
+    ../shared/caddy.nix
+  ];
 
   fleet.apps.caddy = {
     domain = "house-internal.duckdns.org";
@@ -31,6 +34,8 @@
         service = "vaultwarden.web";
         allowFrom = [ hosts.pivpn.ip ];
       };
+      # Monitoring
+      grafana = "monitoring.grafana";
     };
   };
 
