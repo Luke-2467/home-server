@@ -230,7 +230,7 @@ in
       default = { };
       example = lib.literalExpression ''
         {
-          forwarders = [ hosts.unbound.ip ];
+          forwarders = [ "9.9.9.9" ];
           recursion = "Allow";
           enableBlocking = true;
           blockListUrls = [ "https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts" ];

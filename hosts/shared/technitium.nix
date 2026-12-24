@@ -17,9 +17,9 @@
     # Technitium's own settings, by their API names, applied on every deploy.
     settings = {
       # No forwarders: Technitium resolves everything outside home.arpa
-      # itself, from the root servers (no Unbound, Cloudflare or other public
+      # itself, from the root servers (no Cloudflare or other public
       # resolver). The empty list also clears forwarders set earlier.
-      # To forward to Unbound instead: forwarders = [ hosts.unbound.ip ];
+      # To forward to a resolver instead: forwarders = [ "<ip>" ];
       forwarders = [ ];
 
       # Answer any client, not only private addresses (e.g. Tailscale's

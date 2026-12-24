@@ -92,13 +92,6 @@
     proxmox.vmid = 118;
   };
 
-  unbound = {
-    ip = "192.168.1.123"; # was AdGuard's upstream; unused since Technitium (resolves itself)
-    kind = "lxc";
-    os = "other";
-    proxmox.vmid = 103;
-  };
-
   # Old Debian Technitium (community script), stopped. Replaced by the NixOS
   # CT 124 below; delete once that one is in use.
   technitiumdns = {
