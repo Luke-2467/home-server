@@ -40,7 +40,10 @@
   proxmox = {
     ip = "192.168.1.104"; # Proxmox host Tiny
     services = {
-      web = { port = 8006; https = true; };
+      web = {
+        port = 8006;
+        https = true;
+      };
       # For fleet.monitoring.prometheus, installed with apt (homelab README).
       # Also serves SMART and NVMe data (Debian's collectors package). The
       # Proxmox exporter runs on the monitoring CT (fleet.monitoring.pveExporter).
@@ -136,7 +139,10 @@
 
   pbs = {
     ip = "192.168.1.119"; # Proxmox Backup Server, web UI on :8007
-    services.web = { port = 8007; https = true; };
+    services.web = {
+      port = 8007;
+      https = true;
+    };
     kind = "lxc";
     os = "other";
     proxmox.vmid = 104;
@@ -218,7 +224,10 @@
 
   vaultwarden = {
     ip = "192.168.1.138";
-    services.web = { port = 8000; https = true; }; # Vaultwarden
+    services.web = {
+      port = 8000;
+      https = true;
+    }; # Vaultwarden
     kind = "lxc";
     os = "other";
     proxmox.vmid = 115;
@@ -248,7 +257,11 @@
     user = "deploy";
     kind = "lxc";
     os = "nixos";
-    tags = [ "lxc" "infra" "nixos" ];
+    tags = [
+      "lxc"
+      "infra"
+      "nixos"
+    ];
     proxmox = {
       vmid = 122;
       cores = 2;
@@ -267,7 +280,11 @@
     user = "deploy";
     kind = "lxc";
     os = "nixos";
-    tags = [ "lxc" "apps" "nixos" ];
+    tags = [
+      "lxc"
+      "apps"
+      "nixos"
+    ];
     proxmox = {
       vmid = 123;
       cores = 1;
@@ -287,7 +304,11 @@
     user = "deploy";
     kind = "lxc";
     os = "nixos";
-    tags = [ "lxc" "dns" "nixos" ];
+    tags = [
+      "lxc"
+      "dns"
+      "nixos"
+    ];
     proxmox = {
       vmid = 124;
       cores = 1;
@@ -308,7 +329,11 @@
     user = "deploy";
     kind = "lxc";
     os = "nixos";
-    tags = [ "lxc" "dns" "nixos" ];
+    tags = [
+      "lxc"
+      "dns"
+      "nixos"
+    ];
     proxmox = {
       vmid = 125;
       cores = 1;
@@ -328,7 +353,11 @@
     user = "deploy";
     kind = "lxc";
     os = "nixos";
-    tags = [ "lxc" "proxy" "nixos" ];
+    tags = [
+      "lxc"
+      "proxy"
+      "nixos"
+    ];
     proxmox = {
       vmid = 126;
       cores = 1;
@@ -345,7 +374,11 @@
     user = "deploy";
     kind = "lxc";
     os = "nixos";
-    tags = [ "lxc" "proxy" "nixos" ];
+    tags = [
+      "lxc"
+      "proxy"
+      "nixos"
+    ];
     proxmox = {
       vmid = 127;
       cores = 1;
@@ -370,8 +403,11 @@
     user = "deploy";
     kind = "lxc";
     os = "nixos";
-    tags = [ "lxc" "monitoring" "nixos" ];
-    created = false;
+    tags = [
+      "lxc"
+      "monitoring"
+      "nixos"
+    ];
     proxmox = {
       vmid = 128;
       cores = 2;
