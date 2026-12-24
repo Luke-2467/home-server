@@ -269,10 +269,17 @@ It stops when Tiny does, so nothing in it can report Tiny itself being down
   Includes the systemd collector, so failed units show up.
 - **Prometheus** (`fleet.monitoring.prometheus`, port 9090, local only):
   scrapes every NixOS host's node exporter, plus any `hosts.nix` host with a
-  `node-exporter` or `pve-exporter` service (Tiny's, installed by hand; see
-  the homelab README), and Gatus. Tiny's node exporter also reports SMART
+  `node-exporter` service (Tiny's, installed with apt; see the homelab
+  README), the Proxmox exporter and Gatus. Tiny's node exporter also reports SMART
   and NVMe data (Debian's `prometheus-node-exporter-collectors`). Keeps 90
   days, at most 8 GB. A target's `instance` label is its `hosts.nix` name.
+- **Proxmox exporter** (`fleet.monitoring.pveExporter`, port 9221, local
+  only): every guest's state (running, stopped, locked), CPU, memory, disk
+  and network, and the storage pools' usage, from Tiny's API. Runs on the
+  monitoring CT, nothing on Tiny. Logs in as `prometheus@pve` (role
+  `PVEAuditor`, read-only, no password) with API token `monitoring`; the
+  token's value is the only secret, in `hosts/monitoring/secrets.yaml`. Off
+  until that file exists.
 - **Grafana** (`fleet.monitoring.grafana`, port 3000): the Prometheus data
   source and three dashboards (Node Exporter Full, Proxmox VE, Gatus) are
   provisioned from Nix, pinned by hash. First login `admin`, password made on
@@ -299,6 +306,25 @@ and stopped guests have no `services`, so they don't alert. A new service in
 4. Deploy the node exporter to the other hosts: `colmena apply` (every host
    changes, since `hosts/common.nix` did).
 5. Check Prometheus's targets: Grafana > Explore, query `up` (1 = scraped).
+6. Turn on the Proxmox exporter (its token must be encrypted to CT 128's
+   host key, so this waits until the CT exists):
+
+       nix develop
+       ssh-keyscan -t ed25519 <monitoring ip> | ssh-to-age     # CT 128's age key
+
+   Add it under `keys:` in `.sops.yaml` as `&monitoring`, and uncomment the
+   `hosts/monitoring/secrets.yaml` rule. Then make the token on Tiny and
+   encrypt it straight into the file (it's never printed):
+
+       ssh root@<proxmox ip> 'pveum user token add prometheus@pve monitoring --privsep 0 --output-format json' \
+         | jq -r '"pve_token_value: \(.value)"' \
+         | sops --encrypt --filename-override hosts/monitoring/secrets.yaml \
+             --input-type yaml --output-type yaml /dev/stdin > hosts/monitoring/secrets.yaml
+
+   `git add hosts/monitoring/secrets.yaml .sops.yaml`, commit, then
+   `colmena apply --on monitoring`. In Grafana, the Proxmox VE dashboard
+   fills in. (`prometheus@pve` with its `PVEAuditor` role was made on Tiny on
+   2026-12-24; to remove: `pveum user delete prometheus@pve`.)
 
 ### Optional: watch Tiny from the NAS (not done)
 

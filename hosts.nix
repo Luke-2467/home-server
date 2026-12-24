@@ -41,11 +41,10 @@
     ip = "192.168.1.104"; # Proxmox host Tiny
     services = {
       web = { port = 8006; https = true; };
-      # Exporters for fleet.monitoring.prometheus (homelab README). SMART and
-      # NVMe data come through the node exporter (Debian's collectors package).
+      # For fleet.monitoring.prometheus, installed with apt (homelab README).
+      # Also serves SMART and NVMe data (Debian's collectors package). The
+      # Proxmox exporter runs on the monitoring CT (fleet.monitoring.pveExporter).
       node-exporter = 9100;
-      # pve-exporter = 9221; # every guest, from the Proxmox API: not installed
-      #                     # yet (where it runs is undecided, homelab README 8b)
     };
     aliases = [ "tiny" ];
     kind = "physical";

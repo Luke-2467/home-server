@@ -6,9 +6,9 @@
 #   node      every NixOS host (fleet.monitoring.nodeExporter, in common.nix),
 #             plus any host with a "node-exporter" service (Tiny, installed
 #             with apt, which also reports SMART and NVMe data)
-#   pve       hosts with a "pve-exporter" service: every Proxmox guest
-#             (running, CPU, memory, disk, network), with nothing installed
-#             in the guests
+#   pve       this host's Proxmox exporter (fleet.monitoring.pveExporter),
+#             if it runs here: every Proxmox guest and storage pool, with
+#             nothing installed on the Proxmox host or in the guests
 #   gatus     this host's Gatus, if it runs here (up/down history)
 # Hosts with ip = null or created = false are left out. Each target's
 # `instance` label is its hosts.nix name (e.g. "ntfy"), not its IP.
@@ -20,6 +20,7 @@ let
   cfg = config.fleet.monitoring.prometheus;
   service = import ../../lib/service.nix;
   gatus = config.fleet.monitoring.gatus;
+  pve = config.fleet.monitoring.pveExporter;
 
   live = filterAttrs (_: host: (host.ip or null) != null && (host.created or true)) hosts;
   hasService = name: host: (host.services or { }) ? ${name};
@@ -97,21 +98,19 @@ in
           job_name = "node";
           static_configs = nixosNodes ++ serviceTargets "node-exporter";
         }
-        {
-          # prometheus-pve-exporter: /pve?target=<Proxmox API host>. Each
-          # exporter runs on the Proxmox host it reports on, so the API it
-          # asks is its own: localhost.
-          job_name = "pve";
-          metrics_path = "/pve";
-          params = {
-            target = [ "localhost" ];
-            module = [ "default" ];
-            cluster = [ "1" ];
-            node = [ "1" ];
-          };
-          static_configs = serviceTargets "pve-exporter";
-        }
-      ] ++ optional gatus.enable {
+      ] ++ optional pve.enable {
+        # /pve?target=<Proxmox host>: the exporter on this host asks that
+        # host's API. Labelled with its hosts.nix name, e.g. "proxmox".
+        job_name = "pve";
+        metrics_path = "/pve";
+        params = {
+          target = [ hosts.${pve.target}.ip ];
+          module = [ "default" ];
+          cluster = [ "1" ];
+          node = [ "1" ];
+        };
+        static_configs = [ (target pve.target "127.0.0.1:${toString pve.port}") ];
+      } ++ optional gatus.enable {
         job_name = "gatus";
         static_configs = [ (target config.networking.hostName "127.0.0.1:${toString gatus.port}") ];
       };

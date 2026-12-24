@@ -28,6 +28,15 @@ creation_rules:
           - *caddy-internal
           - *caddy-external
 
+  # monitoring (CT 128): the Proxmox exporter's token. Uncomment once the CT
+  # exists and its key is under keys: above (see README, Monitoring).
+  # - path_regex: ^hosts/monitoring/secrets\.yaml$
+  #   key_groups:
+  #     - age:
+  #         - *luke
+  #         - *hub
+  #         - *monitoring
+
   # One file per host that needs its own secrets: hosts/<name>/secrets.yaml.
   # Add a rule per host, with its key:
   # - path_regex: ^hosts/ntfy/secrets\.yaml$
