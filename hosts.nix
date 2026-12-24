@@ -39,7 +39,14 @@
 
   proxmox = {
     ip = "192.168.1.104"; # Proxmox host Tiny
-    services.web = { port = 8006; https = true; };
+    services = {
+      web = { port = 8006; https = true; };
+      # Exporters for fleet.monitoring.prometheus (homelab README). SMART and
+      # NVMe data come through the node exporter (Debian's collectors package).
+      node-exporter = 9100;
+      # pve-exporter = 9221; # every guest, from the Proxmox API: not installed
+      #                     # yet (where it runs is undecided, homelab README 8b)
+    };
     aliases = [ "tiny" ];
     kind = "physical";
     os = "other";
@@ -137,6 +144,7 @@
 
   pbs = {
     ip = "192.168.1.119"; # Proxmox Backup Server, web UI on :8007
+    services.web = { port = 8007; https = true; };
     kind = "lxc";
     os = "other";
     proxmox.vmid = 104;
@@ -188,6 +196,7 @@
 
   audiobookshelf = {
     ip = "192.168.1.125"; # web UI on :13378
+    services.web = 13378;
     kind = "lxc";
     os = "other";
     proxmox.vmid = 111;
@@ -262,6 +271,7 @@
   # VMID 123 and the address checked free on 2026-12-21 (no ARP reply from Tiny).
   ntfy = {
     ip = "192.168.1.107";
+    services.web = 80;
     user = "deploy";
     kind = "lxc";
     os = "nixos";
@@ -350,6 +360,32 @@
       memory = 512; # MB
       swap = 512; # MB
       disk = 8; # GB
+      template = "nixos-lxc-base-2026-12-21.tar.xz"; # packages.lxc-base, sha256 c97291e0…8df9
+      onboot = true;
+    };
+  };
+
+  # Prometheus, Grafana and Gatus (fleet.monitoring.*), one CT. Address
+  # checked free from surface on 2026-12-24 (no ping or ARP reply); check the
+  # VMID and address against Tiny (pct list, guest configs) before creating it.
+  monitoring = {
+    ip = "192.168.1.106";
+    services = {
+      grafana = 3000;
+      prometheus = 9090;
+      gatus = 8080;
+    };
+    user = "deploy";
+    kind = "lxc";
+    os = "nixos";
+    tags = [ "lxc" "monitoring" "nixos" ];
+    created = false;
+    proxmox = {
+      vmid = 128;
+      cores = 2;
+      memory = 2048; # MB
+      swap = 512; # MB
+      disk = 16; # GB
       template = "nixos-lxc-base-2026-12-21.tar.xz"; # packages.lxc-base, sha256 c97291e0…8df9
       onboot = true;
     };

@@ -46,6 +46,9 @@ Laid out like [zer0-hour/fleet](https://github.com/zer0-hour/fleet).
     `caddy-internal` (LAN sites) and `caddy-external` (Jellyfin from the
     internet), both importing `hosts/shared/caddy.nix`. They replace CT 105
     and are not created yet (`created = false` in `hosts.nix`).
+  - `fleet.monitoring.*` (see Monitoring): `nodeExporter` (every host, from
+    `hosts/common.nix`), `prometheus`, `grafana` and `gatus` (the
+    `monitoring` host). Their targets and checks come from `hosts.nix`.
 - `modules/profiles/`: what kind of machine it is. `lxc.nix` is added by
   `flake.nix` to every `kind = "lxc"` host; a `vm.nix` can sit beside it.
 
@@ -61,7 +64,9 @@ not the rev surface's `~/.config/nixos` is locked to.
 ## Adding a module
 
 Copy `modules/apps/ntfy.nix`: options under `fleet.<category>.<service>`,
-config under `mkIf cfg.enable`. List it in `modules/default.nix`.
+config under `mkIf cfg.enable`, then `git add` it. `modules/default.nix`
+imports every `.nix` file under `modules/` by itself (except `profiles/`),
+so there is no list to update.
 
 ## Templates
 
@@ -251,6 +256,64 @@ the Caddy hosts fail to build (once they're no longer `created = false`, this
 also stops the weekly update). To refresh it, set `hash = lib.fakeHash;`, run
 `nix build .#nixosConfigurations.caddy-internal.config.services.caddy.package`,
 and paste the `got:` hash it reports.
+
+## Monitoring
+
+One CT, `monitoring` (`hosts/monitoring/`), runs Prometheus, Grafana and
+Gatus. They're separate modules, so any of them can move to its own CT later.
+It stops when Tiny does, so nothing in it can report Tiny itself being down
+(see Optional below).
+
+- **Node exporter on every NixOS host** (`fleet.monitoring.nodeExporter`, on
+  in `hosts/common.nix`): port 9100, open only to hosts tagged `monitoring`.
+  Includes the systemd collector, so failed units show up.
+- **Prometheus** (`fleet.monitoring.prometheus`, port 9090, local only):
+  scrapes every NixOS host's node exporter, plus any `hosts.nix` host with a
+  `node-exporter` or `pve-exporter` service (Tiny's, installed by hand; see
+  the homelab README), and Gatus. Tiny's node exporter also reports SMART
+  and NVMe data (Debian's `prometheus-node-exporter-collectors`). Keeps 90
+  days, at most 8 GB. A target's `instance` label is its `hosts.nix` name.
+- **Grafana** (`fleet.monitoring.grafana`, port 3000): the Prometheus data
+  source and three dashboards (Node Exporter Full, Proxmox VE, Gatus) are
+  provisioned from Nix, pinned by hash. First login `admin`, password made on
+  the CT: `sudo cat /var/lib/grafana-secrets/admin-password`. Change it in
+  the web UI; the file only sets the first one.
+- **Gatus** (`fleet.monitoring.gatus`, status page on port 8080): checks every
+  `hosts.nix` service over HTTP(S) (any status below 500 is up), a DNS query
+  to each host tagged `dns`, and the SSH port of the hosts listed in `ssh`
+  (no ICMP ping: an unprivileged CT can't allow it for Gatus's user). Three
+  failures in a row (about 3 minutes) send an alert to ntfy, topic `homelab`,
+  and another when it recovers.
+
+Hosts with `ip = null` or `created = false` are neither scraped nor checked,
+and stopped guests have no `services`, so they don't alert. A new service in
+`hosts.nix` is checked after the next deploy of `monitoring`.
+
+### Bringing it up (as of 2026-12-24: not done)
+
+1. Check the VMID and address in `hosts.nix` are free on Tiny (`pct list`,
+   `qm list`, `grep -r <ip> /etc/pve/lxc /etc/pve/qemu-server`).
+2. Create the CT from the template (see Templates) and start it.
+3. Remove `created = false` from its `hosts.nix` entry, then
+   `colmena apply --on monitoring`.
+4. Deploy the node exporter to the other hosts: `colmena apply` (every host
+   changes, since `hosts/common.nix` did).
+5. Check Prometheus's targets: Grafana > Explore, query `up` (1 = scraped).
+
+### Optional: watch Tiny from the NAS (not done)
+
+Everything above runs on Tiny, so a frozen Tiny sends no alert. A small Gatus
+in Docker on the NAS (not in this repo; document it in the homelab README if
+added) would close that gap. If it's added:
+
+- Check Tiny by IP, not by name: both DNS servers run on Tiny. Give the
+  container public DNS servers (`dns:` in its compose file) so its alerts
+  can still be sent.
+- Check more than ping: Tiny's SSH port and the Proxmox web UI (HTTPS,
+  self-signed), since a half-hung host can still answer ping.
+- Alert somewhere that doesn't go through Tiny (the ntfy CT is on Tiny):
+  e.g. a hard-to-guess topic on ntfy.sh, Telegram, or email. Keep the topic
+  or token in a mode-600 `.env`, not in the compose file.
 
 ## Later: creating CTs and VMs from `hosts.nix`
 

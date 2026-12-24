@@ -86,6 +86,10 @@ in
     };
   };
 
+  # Metrics for Prometheus on the monitoring host (fleet.monitoring.prometheus).
+  # Port 9100, open only to hosts tagged "monitoring" in hosts.nix.
+  fleet.monitoring.nodeExporter.enable = true;
+
   # ============================================================================
   # PACKAGES
   # ============================================================================
