@@ -296,7 +296,7 @@ Hosts with `ip = null` or `created = false` are neither scraped nor checked,
 and stopped guests have no `services`, so they don't alert. A new service in
 `hosts.nix` is checked after the next deploy of `monitoring`.
 
-### Bringing it up (as of 2026-12-24: not done)
+### Bringing it up (done 2026-12-24)
 
 1. Check the VMID and address in `hosts.nix` are free on Tiny (`pct list`,
    `qm list`, `grep -r <ip> /etc/pve/lxc /etc/pve/qemu-server`).
@@ -325,6 +325,7 @@ and stopped guests have no `services`, so they don't alert. A new service in
    `colmena apply --on monitoring`. In Grafana, the Proxmox VE dashboard
    fills in. (`prometheus@pve` with its `PVEAuditor` role was made on Tiny on
    2026-12-24; to remove: `pveum user delete prometheus@pve`.)
+   Done 2026-12-24: token made, encrypted into `hosts/monitoring/secrets.yaml`.
 
 ### Optional: watch Tiny from the NAS (not done)
 

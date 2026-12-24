@@ -1,4 +1,4 @@
-# CT 128 (proposed): Prometheus, Grafana and Gatus in one CT, plus the
+# CT 128 (created 2026-12-24): Prometheus, Grafana and Gatus in one CT, plus the
 # Proxmox exporter. They're separate modules, so any of them can move to its
 # own CT later.
 #
