@@ -281,7 +281,7 @@ It stops when Tiny does, so nothing in it can report Tiny itself being down
   token's value is the only secret, in `hosts/monitoring/secrets.yaml`. Off
   until that file exists.
 - **Grafana** (`fleet.monitoring.grafana`, port 3000): the Prometheus data
-  source and three dashboards (Node Exporter Full, Proxmox VE, Gatus) are
+  source and three dashboards (Node Exporter Full, Proxmox via Prometheus, Gatus) are
   provisioned from Nix, pinned by hash. First login `admin`, password made on
   the CT: `sudo cat /var/lib/grafana-secrets/admin-password`. Change it in
   the web UI; the file only sets the first one.
@@ -322,7 +322,7 @@ and stopped guests have no `services`, so they don't alert. A new service in
              --input-type yaml --output-type yaml /dev/stdin > hosts/monitoring/secrets.yaml
 
    `git add hosts/monitoring/secrets.yaml .sops.yaml`, commit, then
-   `colmena apply --on monitoring`. In Grafana, the Proxmox VE dashboard
+   `colmena apply --on monitoring`. In Grafana, the Proxmox via Prometheus dashboard
    fills in. (`prometheus@pve` with its `PVEAuditor` role was made on Tiny on
    2026-12-24; to remove: `pveum user delete prometheus@pve`.)
    Done 2026-12-24: token made, encrypted into `hosts/monitoring/secrets.yaml`.

@@ -21,8 +21,8 @@ let
   secretsDir = "/var/lib/grafana-secrets";
   credential = name: "$__file{/run/credentials/grafana.service/${name}}";
 
-  # Dashboards, pinned by hash. All three pick their data source from a
-  # drop-down, which defaults to the provisioned Prometheus one.
+  # Dashboards, pinned by hash. Node Exporter Full and Gatus pick their data
+  # source from a drop-down, which defaults to the provisioned Prometheus one.
   dashboards = pkgs.linkFarm "fleet-grafana-dashboards" [
     {
       # Node Exporter Full: every host's CPU, memory, disks, temperatures.
@@ -33,12 +33,21 @@ let
       };
     }
     {
-      # Proxmox VE - pve-exporter: the host and every guest.
-      name = "proxmox-ve.json";
-      path = pkgs.fetchurl {
-        url = "https://grafana.com/api/dashboards/24550/revisions/1/download";
-        hash = "sha256-xTJWw3uhliK8mwoDsFoQNGSS+haBoa26NVwFUJd51RY=";
-      };
+      # Proxmox via Prometheus: the host, every guest and the storage pools.
+      # Made for prometheus-pve-exporter (fleet.monitoring.pveExporter); its
+      # metric names differ from other Proxmox exporters', so dashboards for
+      # those (e.g. 24550) show nothing. It names its data source with the
+      # import placeholder ${DS_PROMETHEUS}, which file provisioning doesn't
+      # fill in, so it's replaced with the provisioned data source's uid.
+      name = "proxmox-via-prometheus.json";
+      path = pkgs.runCommand "proxmox-via-prometheus.json" {
+        src = pkgs.fetchurl {
+          url = "https://grafana.com/api/dashboards/10347/revisions/5/download";
+          hash = "sha256-rHtSUxuvD9ZWO4QZdC2AtzhDmtXbaBmqLLt7EcaFjv8=";
+        };
+      } ''
+        sed 's/''${DS_PROMETHEUS}/prometheus/g' "$src" > "$out"
+      '';
     }
     {
       # Gatus's own dashboard: uptime and response times per check.
