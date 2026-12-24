@@ -315,34 +315,141 @@ added) would close that gap. If it's added:
   e.g. a hard-to-guess topic on ntfy.sh, Telegram, or email. Keep the topic
   or token in a mode-600 `.env`, not in the compose file.
 
-## Later: creating CTs and VMs from `hosts.nix`
+## Plan: creating and updating CTs from `hosts.nix` (terranix, not done)
 
-CTs and VMs are created by hand for now (the `pct create` template above). To
-have them created from `hosts.nix` as well, the closest existing project is
-[jeirslab/fleetkit](https://github.com/jeirslab/fleetkit):
+Written 2026-12-24; nothing of this exists yet. CTs are still created by hand
+(the `pct create` template above), and an IP or size change in `hosts.nix`
+still has to be made on Tiny with `pct set`.
 
-- Hosts are declared once in Nix, and that one definition feeds both terranix
-  (OpenTofu config for Proxmox) and Colmena.
-- It handles NixOS LXC containers and VMs, and builds NixOS LXC templates.
-- It's a framework imported into your own repo (`fleetkit.lib.mkFleet`, with a
-  `minimal` template), with a `fleet` command wrapping tofu and Colmena.
-- Secrets use sops-nix; OpenTofu state goes to S3 by default (Postgres or local
-  also work).
+**Goal:** `hosts.nix` is the one place a CT's size, IP and tags are written.
+Adding a host there (plus its `hosts/<name>/configuration.nix`), or changing
+one, then running `fleet-deploy apply` on the hub creates or updates the CT on
+Tiny and deploys it with Colmena. Run by hand only, NixOS LXCs only (VMs
+later), and it **never deletes** a CT.
 
-Adopting it would replace this repo's own host layout (its secrets use
-sops-nix too), so it's a reference for now, not a dependency.
-It's a small project (2 stars as of 2026-12-21).
+**Why terranix this time:** a hand-written script calling the Proxmox API was
+also considered (no state file, no new tools), but it means writing the diff
+logic for every field, and much more code once VMs or mount points come in.
+OpenTofu's `bpg/proxmox` provider does that diffing. The 2026-12-22 attempt
+felt too complex; this plan drops flake-parts, one of its extra layers.
 
-### Future plan: host keys with terranix (not done)
+### Pieces
 
-terranix (or OpenTofu) creating a CT won't add its key to `.sops.yaml` by
-itself: a new CT makes its own SSH host key on first boot, so its age key
-isn't known until it's running, and its first deploy can't decrypt secrets.
-The plan, if terranix is added:
+- **Flake input `terranix`** (`inputs.nixpkgs.follows = "nixpkgs"`), no
+  flake-parts. New output `packages.tofu-config`: `terranix.lib.terranixConfiguration`
+  over `infra/proxmox.nix`, giving `config.tf.json`.
+- **`infra/proxmox.nix`**, the terranix module. It reads `hosts.nix`:
+  - **Provider** `bpg/proxmox`: endpoint `https://<hosts.proxmox.ip>:8006`,
+    `insecure = true` (self-signed), API token from the environment.
+  - **Template**: one `proxmox_virtual_environment_file` (`vztmpl` on `local`)
+    uploads `packages.lxc-base` as `nixos-lxc-base-<short hash>.tar.xz`. No
+    more manual upload, and the `template` field in `hosts.nix` goes.
+  - **One `proxmox_virtual_environment_container`** per `os = "nixos"`,
+    `kind = "lxc"` host, except the hub (CT 122: it needs its own image, and
+    shouldn't be rebooted by the tool running on it). It sets:
+    - `vm_id`, `unprivileged`, `features.nesting`, OS type `nixos`
+    - `cpu.cores`, `memory.dedicated` and `swap`, `disk` on `local-lvm`
+    - `eth0` on `vmbr0`
+    - `initialization`: hostname, `<ip>/24`, gateway from `hosts.router`, DNS
+      from `technitium` and `technitium2`
+    - `tags`, `start_on_boot`, `started = true`, console mode `console`
+  - **`lifecycle`** on every CT: `prevent_destroy = true`, and
+    `ignore_changes = [ operating_system ]` so a new `lxc-base` never forces
+    an existing CT to be replaced.
+  - This replaces the `pct create` template in Templates (keep that as the
+    fallback).
+- **OpenTofu with the bpg provider from nixpkgs**
+  (`opentofu.withPlugins (p: [ p.bpg_proxmox ])`): pinned by `flake.lock`,
+  added to the dev shell.
+- **State**: local backend on the hub, `~luke/.local/state/fleet/`. Not in
+  git; CT 122's nightly PBS backup covers it. The token is never stored in it.
+- **API token**: user `fleet@pve`, token `deploy`, as a sops secret in a new
+  `hosts/colmena/secrets.yaml` (add a rule in `.sops.yaml`; the hub's age key
+  is already there), installed in `/run/secrets/` owned by luke. The wrapper
+  reads it into `PROXMOX_VE_API_TOKEN`.
+- **`fleet-deploy plan|apply [host…]`**, in a new `modules/infra/provision.nix`
+  (`fleet.infra.provision`, on the hub, written like
+  `modules/infra/auto-update.nix`):
+  1. Build `tofu-config` and `lxc-base`, `tofu init`, `tofu plan -out`.
+     `plan` stops here.
+  2. **Refuse** any plan that deletes or replaces a resource (checked with
+     `tofu show -json` and jq), a second guard behind `prevent_destroy`.
+  3. `tofu apply` the saved plan.
+  4. For new CTs and those whose IP changed: reboot the CT if its IP changed,
+     wait for SSH, `ssh-keyscan` it into luke's `known_hosts`. After an IP
+     change, the key at the new IP must match the one known for the old IP.
+  5. `colmena apply` on those hosts. If a host was added or an IP changed,
+     deploy `@dns` one server at a time, with the same "answers for its own
+     name" check as `auto-update.nix`, so `home.arpa` gets the new records.
+     Old records stay (the sync never deletes): the summary lists them for
+     removal in the Technitium UI.
+  6. Stop before Colmena for a new host that uses sops secrets but whose age
+     key isn't in `.sops.yaml` yet, and print the steps (see Secrets).
+  7. Refuse an IP change for the hub. When a DNS server's IP changes, warn
+     that the router's DHCP DNS settings must be changed by hand.
+- **Automatic updates**: `created = false` goes. The weekly run deploys only
+  hosts in the tofu state, and also runs `tofu plan`: if a provider upgrade
+  would change any CT, it sends an ntfy alert instead of applying.
+
+### One-time setup
+
+1. **On Tiny (Luke, as root):** an API user with only what it needs.
+
+       pveum role add FleetDeploy -privs "VM.Allocate VM.Audit VM.PowerMgmt VM.Config.CPU VM.Config.Memory VM.Config.Disk VM.Config.Network VM.Config.Options Datastore.AllocateSpace Datastore.AllocateTemplate Datastore.Audit Sys.Audit SDN.Use"
+       pveum user add fleet@pve
+       pveum aclmod / -user fleet@pve -role FleetDeploy
+       pveum user token add fleet@pve deploy --privsep 0
+
+   Put the token in `hosts/colmena/secrets.yaml` with `sops edit`.
+2. **On the hub:** `tofu import` the existing CTs 123 onward (IDs
+   `Tiny/<vmid>`). Then `fleet-deploy plan` must show **no changes**. Fix
+   `hosts.nix`, or add to `ignore_changes`, until it does, before any `apply`.
+
+### Open risks
+
+- **Nesting:** Proxmox may only let `root@pam` set `features.nesting`. If the
+  token can't, either give the provider root's password login (a sops secret),
+  or create new CTs with `pct create` over SSH and keep the token for updates.
+- **IP changes:** it isn't known whether a new `net0` IP applies to a running
+  NixOS CT without a restart, so the wrapper reboots it.
+
+### Test plan
+
+With a throwaway host `fleettest` (VMID 128, an address checked free, no
+secrets):
+
+1. `fleet-deploy apply` creates and starts it, Colmena deploys it, and
+   `dig fleettest.home.arpa @<technitium ip>` answers.
+2. Change its memory and IP: the plan shows an in-place update, `pct config 128`
+   matches afterwards, and SSH works at the new IP.
+3. Remove it from `hosts.nix`: the plan is refused (it would destroy the CT).
+4. Clean up: `pct destroy 128` on Tiny, `tofu state rm` on the hub, and remove
+   its DNS records in the Technitium UI.
+
+### Later: host keys made ahead of time
+
+A new CT makes its own SSH host key on first boot, so its age key isn't known
+until it runs, and its first deploy can't decrypt secrets (step 6 above stops
+there). To let those hosts go through in one run too:
 
 1. Generate the CT's SSH host key ahead of time (`ssh-keygen -t ed25519`),
-   and keep the private key encrypted with sops (never in plain text in the repo).
+   and keep the private key encrypted with sops (never in plain text in the
+   repo).
 2. Put its age key (`ssh-to-age < key.pub`) in `.sops.yaml` and run
    `sops updatekeys` on the files the host uses, before the CT exists.
-3. Have terranix create the CT with that key already in
-   `/etc/ssh/ssh_host_ed25519_key`, so secrets work on the first deploy.
+3. Get that key into `/etc/ssh/ssh_host_ed25519_key` before the first
+   activation (e.g. Colmena `deployment.keys` with `uploadAt =
+   "pre-activation"`, decrypted on the hub), so secrets work on the first
+   deploy.
+
+### References
+
+- [jeirslab/fleetkit](https://github.com/jeirslab/fleetkit): hosts declared
+  once in Nix feed both terranix and Colmena; NixOS LXCs and VMs; a framework
+  (`fleetkit.lib.mkFleet`) with a `fleet` command wrapping tofu and Colmena.
+  Adopting it would replace this repo's layout, so it's a reference only
+  (2 stars as of 2026-12-21).
+- [curtismuntz/immurtable](https://github.com/curtismuntz/immurtable): one
+  `inventory.nix` to terranix and OpenTofu, VMs only.
+- [numkem/terramena](https://github.com/numkem/terramena): Terraform outputs
+  to Colmena.
