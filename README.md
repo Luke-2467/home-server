@@ -285,6 +285,28 @@ It stops when Tiny does, so nothing in it can report Tiny itself being down
   provisioned from Nix, pinned by hash. First login `admin`, password made on
   the CT: `sudo cat /var/lib/grafana-secrets/admin-password`. Change it in
   the web UI; the file only sets the first one.
+- **Alerts from Grafana** (`fleet.monitoring.grafana.alerts`,
+  `modules/monitoring/grafana-alerts.nix`): rules on Prometheus's data, sent
+  to ntfy topic `homelab` like Gatus's. Rules, the ntfy contact point and the
+  notification policy are provisioned from Nix (thresholds are options):
+
+  | Alert | Fires when | For |
+  |---|---|---|
+  | Guest disk nearly full | a container's disk is over 90% | 10 min |
+  | Guest memory high | a running guest is over 90% of its memory | 10 min |
+  | Storage pool filling | a Proxmox storage pool is over 85% | 10 min |
+  | Host disk nearly full | a filesystem with a node exporter is over 90% | 10 min |
+  | NVMe hot | Tiny's NVMe (Composite sensor) is over 75 °C | 5 min |
+  | SMART pending sectors growing | a disk's pending-sector count rose in the last hour | at once |
+  | Failed service | a systemd unit has failed (NixOS hosts) | 5 min |
+  | Exporter down | Prometheus can't scrape a target | 5 min |
+
+  One notification when it fires, one when it clears, a reminder every 12
+  hours while it stays on. Not covered: disk use inside VMs (Proxmox can't
+  see it; needs a node exporter in the VM), and Tiny's `/mnt` disks as
+  filesystems (Debian's node exporter skips `/mnt`; they're covered as
+  storage pools). ntfy turns Grafana's webhook JSON into the notification
+  with a message template (`?tpl=yes`).
 - **Gatus** (`fleet.monitoring.gatus`, status page on port 8080): checks every
   `hosts.nix` service over HTTP(S) (up if it connects and answers with any
   status below 500), a DNS query

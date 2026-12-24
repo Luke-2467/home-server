@@ -53,6 +53,10 @@ in
   # Web UI on :3000, user admin; first password: sudo cat /var/lib/grafana-secrets/admin-password
   fleet.monitoring.grafana.enable = true;
 
+  # Alert rules (disk, memory, NVMe, SMART, failed services, exporters down),
+  # to the same ntfy topic as Gatus. Thresholds: modules/monitoring/grafana-alerts.nix.
+  fleet.monitoring.grafana.alerts.ntfy.topic = "homelab";
+
   # Status page on :8080. Checks every hosts.nix service, both DNS servers,
   # and the SSH port of every host (except ssh = false ones in hosts.nix).
   fleet.monitoring.gatus = {
