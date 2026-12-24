@@ -1,7 +1,7 @@
 # sops-nix: who can decrypt each secrets file. The first matching rule wins.
 #
 # People and the hub decrypt with their SSH keys (sops reads them directly):
-#   luke: hosts/luke.pub (~/.ssh/surface)   hub: secrets/recipients/colmena.pub
+#   luke: hosts/surface.pub (~/.ssh/surface)   hub: secrets/recipients/colmena.pub
 # Hosts decrypt at activation with their SSH host key, as an age key:
 #   ssh-keyscan -t ed25519 <ip> | ssh-to-age
 # After adding or changing a key: sops updatekeys <file>   (see README, Secrets)

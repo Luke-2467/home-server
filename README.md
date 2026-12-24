@@ -23,7 +23,9 @@ Laid out like [zer0-hour/fleet](https://github.com/zer0-hour/fleet).
   setup of both Technitium servers; `caddy.nix`; `secrets.yaml`: secrets
   several hosts use).
 - `hosts/<name>/secrets.yaml`, `.sops.yaml`: encrypted secrets (see Secrets).
-- `hosts/luke.pub`: luke's login key (surface's `~/.ssh/surface.pub`).
+- `hosts/surface.pub`, `hosts/predator.pub`: luke's login keys, one per
+  device (`~/.ssh/surface.pub`, `~/.ssh/predator.pub`), for both the luke and
+  deploy users. Only surface's is also a sops key.
 - `modules/<category>/<service>.nix`: reusable services, each under
   `fleet.<category>.<service>` with an `enable` option.
   - `fleet.infra.colmenaHub`: the deploying host (git, passwordless sudo for
@@ -169,7 +171,7 @@ in a public repo:
   need any (none yet; ntfy's goes here once logins are on).
 - `hosts/shared/secrets.yaml`: secrets several hosts use, written once (the
   DuckDNS token and CrowdSec key, used by both Caddy hosts).
-- `.sops.yaml`: who can decrypt each file. luke (`hosts/luke.pub`) and the hub
+- `.sops.yaml`: who can decrypt each file. luke (`hosts/surface.pub`) and the hub
   (`secrets/recipients/colmena.pub`) can open them all, with their SSH keys;
   each host can open the files it uses.
 
@@ -293,7 +295,7 @@ It stops when Tiny does, so nothing in it can report Tiny itself being down
   | Alert | Fires when | For |
   |---|---|---|
   | Guest disk nearly full | a container's disk is over 90% | 10 min |
-  | Guest memory high | a running guest is over 90% of its memory | 10 min |
+  | Guest memory high | a running container is over 90% of its memory (not VMs: Proxmox's figure for them counts page cache) | 10 min |
   | Storage pool filling | a Proxmox storage pool is over 85% | 10 min |
   | Host disk nearly full | a filesystem with a node exporter is over 90% | 10 min |
   | NVMe hot | Tiny's NVMe (Composite sensor) is over 75 °C | 5 min |
@@ -302,8 +304,9 @@ It stops when Tiny does, so nothing in it can report Tiny itself being down
   | Exporter down | Prometheus can't scrape a target | 5 min |
 
   One notification when it fires, one when it clears, a reminder every 12
-  hours while it stays on. Not covered: disk use inside VMs (Proxmox can't
-  see it; needs a node exporter in the VM), and Tiny's `/mnt` disks as
+  hours while it stays on. Not covered: disk and memory use inside VMs (Proxmox
+  can't see disk, and its memory figure counts page cache; needs a node
+  exporter in the VM), and Tiny's `/mnt` disks as
   filesystems (Debian's node exporter skips `/mnt`; they're covered as
   storage pools). ntfy turns Grafana's webhook JSON into the notification
   with a message template (`?tpl=yes`).

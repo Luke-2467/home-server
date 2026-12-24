@@ -4,7 +4,7 @@
 #
 # Decrypts to a private temp file in $XDG_RUNTIME_DIR (RAM), opens $EDITOR,
 # re-encrypts to every recipient, then deletes the plain copy.
-#   Recipients: ../hosts/luke.pub (Surface) and recipients/*.pub (the hub).
+#   Recipients: ../hosts/surface.pub (Surface) and recipients/*.pub (the hub).
 #   Identity:   $AGE_IDENTITY, else ~/.ssh/colmena if present, else ~/.ssh/surface.
 # Run from `nix develop` (needs age).
 set -euo pipefail
@@ -20,7 +20,7 @@ if [ -z "$identity" ]; then
   if [ -f "$HOME/.ssh/colmena" ]; then identity=$HOME/.ssh/colmena; else identity=$HOME/.ssh/surface; fi
 fi
 
-recipients=(-R ../hosts/luke.pub)
+recipients=(-R ../hosts/surface.pub)
 for key in recipients/*.pub; do
   [ -e "$key" ] && recipients+=(-R "$key")
 done

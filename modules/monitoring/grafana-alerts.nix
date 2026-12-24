@@ -76,7 +76,9 @@ let
     (mkRule {
       uid = "fleet-guest-memory";
       title = "Guest memory high";
-      expr = withName ''(pve_memory_usage_bytes{id=~"(lxc|qemu)/.+"} / (pve_memory_size_bytes > 0)) and on(id) (pve_up == 1)'';
+      # Containers only: Proxmox's memory figure for a VM (qemu/...) counts the
+      # guest's page cache as used, so it reads near 100% on a healthy VM.
+      expr = withName ''(pve_memory_usage_bytes{id=~"lxc/.+"} / (pve_memory_size_bytes > 0)) and on(id) (pve_up == 1)'';
       threshold = t.guestMemory;
       for = "10m";
       summary = "{{ $labels.name }} ({{ $labels.id }}): memory {{ humanizePercentage $values.A.Value }} used";
@@ -180,7 +182,7 @@ in
       guestMemory = mkOption {
         type = types.float;
         default = 0.9;
-        description = "A running guest's memory, as a fraction used (for 10 minutes).";
+        description = "A running container's memory, as a fraction used (for 10 minutes). VMs aren't checked.";
       };
       storagePool = mkOption {
         type = types.float;

@@ -3,8 +3,12 @@
 let
   readKey = file: lib.removeSuffix "\n" (builtins.readFile file);
 
-  # luke's login key from surface (~/.ssh/surface.pub, never the -pve key).
-  lukeKey = ./luke.pub;
+  # luke's login keys, one per device (never surface's -pve key).
+  # surface.pub is also luke's sops key (.sops.yaml).
+  lukeKeys = map readKey (builtins.filter builtins.pathExists [
+    ./surface.pub # surface's ~/.ssh/surface.pub
+    ./predator.pub # predator's ~/.ssh/predator.pub
+  ]);
 
   # The hub's deploy key (~/.ssh/colmena.pub on CT 122). Same file the
   # secrets are encrypted to.
@@ -22,12 +26,12 @@ in
   # USERS
   # ============================================================================
 
-  # Colmena logs in as deploy: from the hub (its key) or from the Surface
-  # (luke's key). deploy has passwordless sudo (below), so only deploying
+  # Colmena logs in as deploy: from the hub (its key) or from surface or
+  # predator (luke's keys). deploy has passwordless sudo (below), so only deploying
   # machines' keys belong here.
   users.users.deploy = {
     isNormalUser = true;
-    openssh.authorizedKeys.keys = map readKey (builtins.filter builtins.pathExists [ hubKey lukeKey ]);
+    openssh.authorizedKeys.keys = map readKey (builtins.filter builtins.pathExists [ hubKey ]) ++ lukeKeys;
   };
 
   # luke logs in from the laptops (per-device keys). sudo needs a password,
@@ -35,12 +39,10 @@ in
   users.users.luke = {
     isNormalUser = true;
     extraGroups = [ "wheel" ];
-    openssh.authorizedKeys.keys = lib.optional (builtins.pathExists lukeKey) (
-      lib.removeSuffix "\n" (builtins.readFile lukeKey)
-    );
+    openssh.authorizedKeys.keys = lukeKeys;
   };
 
-  warnings = lib.optional (!builtins.pathExists lukeKey) "hosts/luke.pub is missing: luke has no SSH key.";
+  warnings = lib.optional (lukeKeys == [ ]) "hosts/surface.pub and hosts/predator.pub are missing: luke has no SSH key.";
 
   # ============================================================================
   # SECURITY
