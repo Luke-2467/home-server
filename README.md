@@ -101,8 +101,9 @@ NixOS CTs need `--ostype nixos`, `--unprivileged 1` and `--features nesting=1`.
 
 ## Automatic updates (`fleet.infra.autoUpdate`, on the hub)
 
-Every Sunday at 04:00 (`schedule`), the hub runs `home-server-auto-update`
-as luke in `~/home-server`:
+Every Sunday at 06:00 (`schedule`, set in `hosts/colmena/configuration.nix`;
+the module default is 04:00, moved to keep clear of the 03:00 PBS sync to
+Wasabi), the hub runs `home-server-auto-update` as luke in `~/home-server`:
 
 1. `git pull` and `nix flake update`.
 2. `colmena build`. If any host fails to build, the update is thrown away
