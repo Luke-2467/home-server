@@ -4,15 +4,15 @@
 # The checks come from hosts.nix, so a new service is checked without
 # editing this file:
 #   services  an HTTP(S) request to every hosts.nix service ("<host>.<service>"):
-#             up if it answers with any status below 500 (a login page or
+#             up if it connects and answers with any status below 500 (a login page or
 #             401 counts as up). Self-signed HTTPS is accepted.
 #   dns       a DNS query to each host tagged "dns"
-#   ssh       a TCP connection to port 22 of each host named in `ssh`, for
-#             hosts with nothing to check over HTTP (e.g. PiVPN). Not ICMP
-#             ping: an unprivileged LXC can't allow ping for non-root users,
-#             and Gatus runs as one.
-# Hosts with ip = null or created = false are left out. Stopped guests have
-# no `services`, so they aren't checked.
+#   ssh       a TCP connection to port 22 of every host, so each machine is
+#             checked even with no web service (e.g. PiVPN), except hosts
+#             with ssh = false in hosts.nix (no SSH server, or kept stopped).
+#             Not ICMP ping: an unprivileged LXC can't allow ping for non-root
+#             users, and Gatus runs as one.
+# Hosts with ip = null or created = false are left out.
 #
 # If the Proxmox host this runs on goes down, Gatus goes with it and can't
 # alert. Watching Tiny from outside (e.g. a Gatus on the NAS) is an optional
@@ -39,7 +39,9 @@ let
     group = s.hostName;
     url = if s.https then s.address else "http://${s.address}";
     interval = cfg.interval;
-    conditions = [ "[STATUS] < 500" ];
+    # [CONNECTED] first: with no connection at all Gatus records status 0,
+    # which "< 500" alone would count as up.
+    conditions = [ "[CONNECTED] == true" "[STATUS] < 500" ];
     client.insecure = s.https;
     inherit alerts;
   };
@@ -114,8 +116,8 @@ in
 
     ssh = mkOption {
       type = types.listOf types.str;
-      default = [ ];
-      example = [ "pivpn" ];
+      default = attrNames (filterAttrs (name: host: (host.ssh or true) && name != self) live);
+      defaultText = literalExpression ''every hosts.nix host with an ip, except those with ssh = false and this one'';
       description = "Hosts whose SSH port (22) must accept a connection, by hosts.nix name.";
     };
 

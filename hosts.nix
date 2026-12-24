@@ -12,6 +12,9 @@
 #            upstreams here as "<host>.<service>" (lib/service.nix), e.g.
 #            "mediaserver.radarr"; "web" is a host's web UI.
 #   user     user Colmena logs in as
+#   ssh      false if nothing answers on port 22 (no SSH server, or a guest
+#            kept stopped). Gatus (fleet.monitoring.gatus) checks port 22 of
+#            every other host with an IP.
 #   kind     "lxc", "vm", "physical" or "laptop". For NixOS hosts, "lxc" adds
 #            modules/profiles/lxc.nix; later also "vm".
 #   os       "nixos" makes it a Colmena node; anything else is inventory only
@@ -33,6 +36,7 @@
   router = {
     ip = "192.168.1.1"; # TP-Link VX420-G2v
     services.web = 8000;
+    ssh = false; # no SSH server
     kind = "physical";
     os = "other";
   };
@@ -148,13 +152,6 @@
     proxmox.vmid = 104;
   };
 
-  caddy = {
-    ip = "192.168.1.109"; # reverse proxy
-    kind = "lxc";
-    os = "other";
-    proxmox.vmid = 105;
-  };
-
   jellyfin = {
     ip = "192.168.1.124";
     services.jellyfin = 8096;
@@ -180,6 +177,7 @@
 
   theboismc = {
     ip = "192.168.1.112"; # Minecraft (stopped)
+    ssh = false; # stopped
     kind = "lxc";
     os = "other";
     proxmox.vmid = 109;
@@ -187,6 +185,7 @@
 
   thehousemc = {
     ip = "192.168.1.117"; # Minecraft (stopped)
+    ssh = false; # stopped
     kind = "lxc";
     os = "other";
     proxmox.vmid = 110;
@@ -200,13 +199,6 @@
     proxmox.vmid = 111;
   };
 
-  homepage = {
-    ip = "192.168.1.105"; # dashboard
-    kind = "lxc";
-    os = "other";
-    proxmox.vmid = 112;
-  };
-
   crowdsec = {
     ip = "192.168.1.115"; # intrusion prevention for Caddy
     services.lapi = 8080; # CrowdSec local API, used by the Caddy bouncer
@@ -217,6 +209,7 @@
 
   factorio = {
     ip = "192.168.1.131"; # (stopped)
+    ssh = false; # stopped
     kind = "lxc";
     os = "other";
     proxmox.vmid = 114;

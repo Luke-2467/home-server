@@ -286,8 +286,10 @@ It stops when Tiny does, so nothing in it can report Tiny itself being down
   the CT: `sudo cat /var/lib/grafana-secrets/admin-password`. Change it in
   the web UI; the file only sets the first one.
 - **Gatus** (`fleet.monitoring.gatus`, status page on port 8080): checks every
-  `hosts.nix` service over HTTP(S) (any status below 500 is up), a DNS query
-  to each host tagged `dns`, and the SSH port of the hosts listed in `ssh`
+  `hosts.nix` service over HTTP(S) (up if it connects and answers with any
+  status below 500), a DNS query
+  to each host tagged `dns`, and the SSH port of every host (except those
+  with `ssh = false` in `hosts.nix`: no SSH server, or kept stopped)
   (no ICMP ping: an unprivileged CT can't allow it for Gatus's user). Three
   failures in a row (about 3 minutes) send an alert to ntfy, topic `homelab`,
   and another when it recovers.

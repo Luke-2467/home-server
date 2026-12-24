@@ -54,20 +54,9 @@ in
   fleet.monitoring.grafana.enable = true;
 
   # Status page on :8080. Checks every hosts.nix service, both DNS servers,
-  # and the SSH port of hosts with nothing else to check.
+  # and the SSH port of every host (except ssh = false ones in hosts.nix).
   fleet.monitoring.gatus = {
     enable = true;
-    ssh = [
-      # NixOS hosts with no web service in hosts.nix
-      "colmena"
-      "caddy-internal"
-      "caddy-external"
-      # Debian CTs with no web service in hosts.nix
-      "pivpn"
-      "docker"
-      "syncthing"
-      "routerreboot"
-    ];
     # The same topic the hub's weekly update reports to.
     ntfy.topic = "homelab";
   };
