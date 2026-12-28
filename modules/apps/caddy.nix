@@ -111,10 +111,12 @@ in
 
     proxies = mkOption {
       default = { };
-      example = {
-        radarr = "mediaserver.radarr";
-        bitwarden = { service = "vaultwarden.web"; allowFrom = [ "192.168.1.121" ]; };
-      };
+      example = literalExpression ''
+        {
+          radarr = "mediaserver.radarr";
+          bitwarden = { service = "vaultwarden.web"; allowFrom = [ hosts.pivpn.ip ]; };
+        }
+      '';
       description = ''
         Simple reverse proxies, <name>.<domain> -> a hosts.nix service, given
         as "<host>.<service>" (or { service = ...; allowFrom = ...; }). The IP
@@ -141,7 +143,7 @@ in
       enable = mkEnableOption "the CrowdSec bouncer (sites use it with `route { crowdsec }`)";
       apiUrl = mkOption {
         type = types.str;
-        example = "http://192.168.1.115:8080";
+        example = "http://crowdsec.home.arpa:8080";
         description = "CrowdSec LAPI URL. The key is {$CROWDSEC_API_KEY} from environmentFile.";
       };
     };

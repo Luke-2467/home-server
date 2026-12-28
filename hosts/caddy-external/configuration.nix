@@ -6,7 +6,7 @@ let
   cfg = config.fleet.apps.caddy;
   service = import ../../lib/service.nix hosts;
   jellyfin = (service "jellyfin.jellyfin").address;
-  lan = "192.168.1.0/24";
+  lan = hosts.router.lan;
 
   # Pass the real client to Jellyfin.
   proxyJellyfin = ''

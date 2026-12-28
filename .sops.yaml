@@ -3,22 +3,22 @@
 # People and the hub decrypt with their SSH keys (sops reads them directly):
 #   luke: hosts/surface.pub (~/.ssh/surface)   hub: secrets/recipients/colmena.pub
 # Hosts decrypt at activation with their SSH host key, as an age key:
-#   ssh-keyscan -t ed25519 <ip> | ssh-to-age
+#   ssh-keyscan -t ed25519 <name>.home.arpa | ssh-to-age| ssh-to-age
 # After adding or changing a key: sops updatekeys <file>   (see README, Secrets)
 keys:
   - &luke ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBKa7KFsIMijkK6tlUh7Zn37GlKtwe/s3zjQAQaWFPvI
   - &hub ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKVh2vM9ZIyzUhlRTL9iluyYPffUvoWX8Jyo0Ne2mSjp
-  # Host keys (ssh-keyscan -t ed25519 <ip> | ssh-to-age), read 2026-12-23.
+  # Host keys (ssh-keyscan -t ed25519 <name>.home.arpa | ssh-to-age), read 2026-12-23.
   # A host only needs to be in the rules of the files it uses.
-  - &ntfy age1esjssm4hla68euf5l9pj6g0u3ptkc09asm08eyf3fltynx6sjptqx2kfm5 # 192.168.1.107
-  - &technitium age17f9kw4rvem5l4nuplnrq5d9j8dmnkfc8acdnecwxfputtdl33uhqfv2jtu # 192.168.1.118
-  - &technitium2 age1q09ucz2cv22rmhfcp2cef959n9ay437qy0xfm7gckvavdn749gmstftc8w # 192.168.1.103
-  - &colmena age1cknvfynd3yd9ch5z5qlzszs55kdczelt4rjy67cga3uv327uaqdqr2vsnl # 192.168.1.102, the hub's host key
+  - &ntfy age1esjssm4hla68euf5l9pj6g0u3ptkc09asm08eyf3fltynx6sjptqx2kfm5 # ntfy.home.arpa
+  - &technitium age17f9kw4rvem5l4nuplnrq5d9j8dmnkfc8acdnecwxfputtdl33uhqfv2jtu # technitium.home.arpa
+  - &technitium2 age1q09ucz2cv22rmhfcp2cef959n9ay437qy0xfm7gckvavdn749gmstftc8w # technitium2.home.arpa
+  - &colmena age1cknvfynd3yd9ch5z5qlzszs55kdczelt4rjy67cga3uv327uaqdqr2vsnl # colmena.home.arpa, the hub's host key
   # Caddy CTs, created 2026-12-23:
-  - &caddy-internal age1k2h887zup2424khm00nj4mxcj2kkvprn2lesmvr4s2fss45z25ms0vv5m6 # 192.168.1.110
-  - &caddy-external age12we3s0g4ax5vk070rafuge3v3crwhayw5j3470euel7es3czr93sp07037 # 192.168.1.111
+  - &caddy-internal age1k2h887zup2424khm00nj4mxcj2kkvprn2lesmvr4s2fss45z25ms0vv5m6 # caddy-internal.home.arpa
+  - &caddy-external age12we3s0g4ax5vk070rafuge3v3crwhayw5j3470euel7es3czr93sp07037 # caddy-external.home.arpa
   # Monitoring CT, created 2026-12-24 (host key checked against the CT on Tiny):
-  - &monitoring age1tkf0a2pt66d3vp9xznzuwszfqy3jmwzud2lthlm6uqt5dp9k8cksdkmw8h # 192.168.1.106
+  - &monitoring age1tkf0a2pt66d3vp9xznzuwszfqy3jmwzud2lthlm6uqt5dp9k8cksdkmw8h # monitoring.home.arpa
 
 creation_rules:
   # Secrets used by several hosts: DuckDNS token and CrowdSec key (both Caddy hosts).

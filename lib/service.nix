@@ -2,7 +2,7 @@
 # A service is a port number, or { port = ...; https = true; } for one that
 # serves HTTPS itself (self-signed). Returns { host, name, ip, port, https,
 # address }, where address is what a proxy connects to, e.g.
-# "192.168.1.101:7878" or "https://192.168.1.104:8006".
+# "<mediaserver ip>:7878" or "https://<proxmox ip>:8006".
 hosts: ref:
 let
   parts = builtins.split "\\." ref;

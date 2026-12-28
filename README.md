@@ -211,8 +211,8 @@ hub (read from their SSH host keys on 2026-12-23).
 
 2. **When CTs 126 and 127 exist**, before deploying either one:
 
-       ssh-keyscan -t ed25519 192.168.1.110 | ssh-to-age   # caddy-internal
-       ssh-keyscan -t ed25519 192.168.1.111 | ssh-to-age   # caddy-external
+       ssh-keyscan -t ed25519 caddy-internal.home.arpa | ssh-to-age
+       ssh-keyscan -t ed25519 caddy-external.home.arpa | ssh-to-age
 
    Put each key in `.sops.yaml` (uncomment `&caddy-internal` / `&caddy-external`
    under `keys:` and in the shared file's rule), then

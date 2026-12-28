@@ -3,7 +3,8 @@
 # Entry names are the machines' DNS names: with fleet.apps.technitium they
 # become <name>.home.arpa (names from the homelab docs' plan-dns-names.md).
 #
-#   ip       LAN address (/24), or null for a DHCP machine (left out of DNS).
+#   ip       LAN address (/24) as "${subnet}.<n>", or null for a DHCP machine
+#            (left out of DNS).
 #            The LAN range is .100-.250: static addresses go in .100-.149, the
 #            router's DHCP pool is .150-.250.
 #   aliases  extra DNS names for it (CNAMEs in home.arpa)
@@ -28,13 +29,22 @@
 #            command in README.md; for the others only the VMID.
 #
 # Show one host's values: nix eval --json --file hosts.nix ntfy
+#
+# Every IP is `subnet` plus the host's last number, so renumbering the LAN is
+# a change to `subnet` alone (plus the router, Proxmox and NAS by hand). The
+# whole LAN as CIDR is `router.lan`.
+let
+  # The LAN's first three octets (a /24).
+  subnet = "192.168.1";
+in
 {
   # ============================================================================
   # NETWORK AND HARDWARE
   # ============================================================================
 
   router = {
-    ip = "192.168.1.1"; # TP-Link VX420-G2v
+    ip = "${subnet}.1"; # TP-Link VX420-G2v
+    lan = "${subnet}.0/24"; # the whole LAN, e.g. for "is this client local?"
     services.web = 8000;
     ssh = false; # no SSH server
     kind = "physical";
@@ -42,7 +52,7 @@
   };
 
   proxmox = {
-    ip = "192.168.1.104"; # Proxmox host Tiny
+    ip = "${subnet}.104"; # Proxmox host Tiny
     services = {
       web = {
         port = 8006;
@@ -59,7 +69,7 @@
   };
 
   nas = {
-    ip = "192.168.1.108"; # OMV NAS tinyNAS (also Tailscale "omv")
+    ip = "${subnet}.108"; # OMV NAS tinyNAS (also Tailscale "omv")
     services.web = 80; # OMV
     aliases = [ "tinynas" ];
     kind = "physical";
@@ -113,21 +123,21 @@
   # ============================================================================
 
   docker = {
-    ip = "192.168.1.142"; # AdGuard Sync, router log saving
+    ip = "${subnet}.142"; # AdGuard Sync, router log saving
     kind = "lxc";
     os = "other";
     proxmox.vmid = 100;
   };
 
   pivpn = {
-    ip = "192.168.1.121"; # WireGuard
+    ip = "${subnet}.121"; # WireGuard
     kind = "lxc";
     os = "other";
     proxmox.vmid = 101;
   };
 
   mediaserver = {
-    ip = "192.168.1.101"; # media stack (docker compose, Portainer)
+    ip = "${subnet}.101"; # media stack (docker compose, Portainer)
     services = {
       seerr = 5055;
       qbittorrent = 8701;
@@ -142,7 +152,7 @@
   };
 
   pbs = {
-    ip = "192.168.1.119"; # Proxmox Backup Server, web UI on :8007
+    ip = "${subnet}.119"; # Proxmox Backup Server, web UI on :8007
     services.web = {
       port = 8007;
       https = true;
@@ -153,7 +163,7 @@
   };
 
   jellyfin = {
-    ip = "192.168.1.124";
+    ip = "${subnet}.124";
     services.jellyfin = 8096;
     kind = "lxc";
     os = "other";
@@ -161,7 +171,7 @@
   };
 
   syncthing = {
-    ip = "192.168.1.129";
+    ip = "${subnet}.129";
     kind = "lxc";
     os = "other";
     proxmox.vmid = 107;
@@ -176,7 +186,7 @@
   };
 
   theboismc = {
-    ip = "192.168.1.112"; # Minecraft (stopped)
+    ip = "${subnet}.112"; # Minecraft (stopped)
     ssh = false; # stopped
     kind = "lxc";
     os = "other";
@@ -184,7 +194,7 @@
   };
 
   thehousemc = {
-    ip = "192.168.1.117"; # Minecraft (stopped)
+    ip = "${subnet}.117"; # Minecraft (stopped)
     ssh = false; # stopped
     kind = "lxc";
     os = "other";
@@ -192,7 +202,7 @@
   };
 
   audiobookshelf = {
-    ip = "192.168.1.125"; # web UI on :13378
+    ip = "${subnet}.125"; # web UI on :13378
     services.web = 13378;
     kind = "lxc";
     os = "other";
@@ -200,7 +210,7 @@
   };
 
   crowdsec = {
-    ip = "192.168.1.115"; # intrusion prevention for Caddy
+    ip = "${subnet}.115"; # intrusion prevention for Caddy
     services.lapi = 8080; # CrowdSec local API, used by the Caddy bouncer
     kind = "lxc";
     os = "other";
@@ -208,7 +218,7 @@
   };
 
   factorio = {
-    ip = "192.168.1.131"; # (stopped)
+    ip = "${subnet}.131"; # (stopped)
     ssh = false; # stopped
     kind = "lxc";
     os = "other";
@@ -216,7 +226,7 @@
   };
 
   vaultwarden = {
-    ip = "192.168.1.138";
+    ip = "${subnet}.138";
     services.web = {
       port = 8000;
       https = true;
@@ -227,7 +237,7 @@
   };
 
   routerreboot = {
-    ip = "192.168.1.120"; # reboots the router via a smart plug on internet loss
+    ip = "${subnet}.120"; # reboots the router via a smart plug on internet loss
     kind = "lxc";
     os = "other";
     proxmox.vmid = 116;
@@ -246,7 +256,7 @@
   # ============================================================================
 
   colmena = {
-    ip = "192.168.1.102";
+    ip = "${subnet}.102";
     user = "deploy";
     kind = "lxc";
     os = "nixos";
@@ -268,7 +278,7 @@
 
   # VMID 123 and the address checked free on 2026-12-21 (no ARP reply from Tiny).
   ntfy = {
-    ip = "192.168.1.107";
+    ip = "${subnet}.107";
     services.web = 80;
     user = "deploy";
     kind = "lxc";
@@ -292,7 +302,7 @@
   # Technitium DNS (fleet.apps.technitium), "DNS 1": replaced AdGuard on
   # 2026-12-22 and took over its address (was .110). The router hands it out.
   technitium = {
-    ip = "192.168.1.118";
+    ip = "${subnet}.118";
     services.web = 5380; # Technitium web UI
     user = "deploy";
     kind = "lxc";
@@ -317,7 +327,7 @@
   # working while the other restarts. "DNS 2": took over adguard2's address
   # on 2026-12-22 (was .111).
   technitium2 = {
-    ip = "192.168.1.103";
+    ip = "${subnet}.103";
     services.web = 5380; # Technitium web UI
     user = "deploy";
     kind = "lxc";
@@ -342,7 +352,7 @@
   # CT 105. Created 2026-12-23. .110 and .111 were freed when technitium and
   # technitium2 moved to .118 and .103 (2026-12-22).
   caddy-internal = {
-    ip = "192.168.1.110"; # LAN sites, *.house-internal.duckdns.org
+    ip = "${subnet}.110"; # LAN sites, *.house-internal.duckdns.org
     user = "deploy";
     kind = "lxc";
     os = "nixos";
@@ -363,7 +373,7 @@
   };
 
   caddy-external = {
-    ip = "192.168.1.111"; # internet-facing: Jellyfin at house-private.duckdns.org
+    ip = "${subnet}.111"; # internet-facing: Jellyfin at house-private.duckdns.org
     user = "deploy";
     kind = "lxc";
     os = "nixos";
@@ -387,7 +397,7 @@
   # checked free from surface on 2026-12-24 (no ping or ARP reply); check the
   # VMID and address against Tiny (pct list, guest configs) before creating it.
   monitoring = {
-    ip = "192.168.1.106";
+    ip = "${subnet}.106";
     services = {
       grafana = 3000;
       prometheus = 9090;
