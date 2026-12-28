@@ -30,8 +30,6 @@ Laid out like [zer0-hour/fleet](https://github.com/zer0-hour/fleet).
   `fleet.<category>.<service>` with an `enable` option.
   - `fleet.infra.colmenaHub`: the deploying host (git, passwordless sudo for
     wheel, luke as a trusted Nix user).
-  - `fleet.infra.autoUpdate`: weekly update of `flake.lock`, deployed to every
-    host and pushed by the hub (see Automatic updates).
   - `fleet.apps.ntfy`: self-hosted ntfy server.
   - `fleet.apps.technitium`: Technitium DNS. Builds the `home.arpa` zone from
     `hosts.nix` (an A and PTR record per host with an IP, a CNAME per alias)
@@ -105,61 +103,6 @@ NixOS CTs need `--ostype nixos`, `--unprivileged 1` and `--features nesting=1`.
     colmena apply --on colmena  # one host
     colmena apply --on @apps    # by tag
     colmena apply-local --sudo  # on the hub, for the hub itself
-
-## Automatic updates (`fleet.infra.autoUpdate`, on the hub)
-
-Every Sunday at 06:00 (`schedule`, set in `hosts/colmena/configuration.nix`;
-the module default is 04:00, moved to keep clear of the 03:00 PBS sync to
-Wasabi), the hub runs `home-server-auto-update` as luke in `~/home-server`:
-
-1. `git pull` and `nix flake update`.
-2. `colmena build`. If any host fails to build, the update is thrown away
-   and nothing is deployed.
-3. Commits `flake.lock` (as `colmena-hub`), then deploys one host at a time:
-   the other NixOS hosts, then those tagged `dns`, one by one. Each DNS server
-   must answer for its own `<name>.home.arpa` before the next starts, so one
-   is always up. The hub deploys itself last.
-4. Only if every deploy worked: pushes to GitHub, so the repo matches what
-   runs.
-5. Sends the result to ntfy, topic `homelab` (`ntfyTopic` in
-   `hosts/colmena/configuration.nix`).
-
-**If a deploy fails,** nothing is pushed. The update commit is kept on the
-hub's branch `auto-update/failed`, `main` goes back to GitHub's, and the alert
-names the hosts that already run the new lock. Fix it, then deploy by hand or
-wait for the next run, which retries. Commits pushed from elsewhere are
-deployed by the next run too.
-
-**It does nothing** (with an alert) if `~/home-server` on the hub has
-uncommitted changes or isn't on `main`, so don't leave edits there.
-
-### One-time setup, on the hub as luke
-
-1. **A key that can push to this repo only** (a GitHub deploy key; not
-   `~/.ssh/colmena`, which logs in to every host):
-
-       ssh-keygen -t ed25519 -N "" -C colmena-hub-push -f ~/.ssh/github-home-server
-       cat ~/.ssh/github-home-server.pub
-
-   On GitHub: the repo's Settings > Deploy keys > Add deploy key, paste the
-   `.pub` line, tick **Allow write access**.
-2. **Subscribe to the results** in the ntfy app: topic `homelab` on your
-   ntfy server.
-3. **Deploy the hub** so it has the timer: `git pull`, then
-   `nix develop -c colmena apply-local --sudo`.
-4. **Try it without deploying or pushing:** `home-server-auto-update --dry-run`
-   (updates the lock, builds every host, then puts the lock back).
-5. **First real run by hand**, watching the log:
-
-       sudo systemctl start --no-block home-server-auto-update
-       journalctl -fu home-server-auto-update
-
-   Every host's SSH key must already be in luke's `~/.ssh/known_hosts` on the
-   hub (log in once with `ssh deploy@<ip>`), since nobody is there to confirm
-   it.
-
-Check the timer: `systemctl list-timers home-server-auto-update`. Turn it off:
-`fleet.infra.autoUpdate.enable = false;` in `hosts/colmena/configuration.nix`.
 
 ## Secrets (sops-nix)
 
@@ -254,8 +197,7 @@ hosts/shared/secrets.yaml` before deploying them.
 
 Caddy is built with plugins (`modules/apps/caddy.nix`), pinned by a hash of
 their sources. When nixpkgs moves to a new Caddy version that hash changes and
-the Caddy hosts fail to build (once they're no longer `created = false`, this
-also stops the weekly update). To refresh it, set `hash = lib.fakeHash;`, run
+the Caddy hosts fail to build. To refresh it, set `hash = lib.fakeHash;`, run
 `nix build .#nixosConfigurations.caddy-internal.config.services.caddy.package`,
 and paste the `got:` hash it reports.
 
@@ -422,8 +364,7 @@ felt too complex; this plan drops flake-parts, one of its extra layers.
   is already there), installed in `/run/secrets/` owned by luke. The wrapper
   reads it into `PROXMOX_VE_API_TOKEN`.
 - **`fleet-deploy plan|apply [host…]`**, in a new `modules/infra/provision.nix`
-  (`fleet.infra.provision`, on the hub, written like
-  `modules/infra/auto-update.nix`):
+  (`fleet.infra.provision`, on the hub):
   1. Build `tofu-config` and `lxc-base`, `tofu init`, `tofu plan -out`.
      `plan` stops here.
   2. **Refuse** any plan that deletes or replaces a resource (checked with
@@ -433,17 +374,15 @@ felt too complex; this plan drops flake-parts, one of its extra layers.
      wait for SSH, `ssh-keyscan` it into luke's `known_hosts`. After an IP
      change, the key at the new IP must match the one known for the old IP.
   5. `colmena apply` on those hosts. If a host was added or an IP changed,
-     deploy `@dns` one server at a time, with the same "answers for its own
-     name" check as `auto-update.nix`, so `home.arpa` gets the new records.
+     deploy `@dns` one server at a time, each answering for its own
+     `<name>.home.arpa` before the next starts, so `home.arpa` gets the new
+     records and one server is always up.
      Old records stay (the sync never deletes): the summary lists them for
      removal in the Technitium UI.
   6. Stop before Colmena for a new host that uses sops secrets but whose age
      key isn't in `.sops.yaml` yet, and print the steps (see Secrets).
   7. Refuse an IP change for the hub. When a DNS server's IP changes, warn
      that the router's DHCP DNS settings must be changed by hand.
-- **Automatic updates**: `created = false` goes. The weekly run deploys only
-  hosts in the tofu state, and also runs `tofu plan`: if a provider upgrade
-  would change any CT, it sends an ntfy alert instead of applying.
 
 ### One-time setup
 

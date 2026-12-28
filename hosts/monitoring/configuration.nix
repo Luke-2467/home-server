@@ -61,7 +61,7 @@ in
   # and the SSH port of every host (except ssh = false ones in hosts.nix).
   fleet.monitoring.gatus = {
     enable = true;
-    # The same topic the hub's weekly update reports to.
+    # Alerts go to http://<ntfy>/homelab, like Grafana's.
     ntfy.topic = "homelab";
   };
 

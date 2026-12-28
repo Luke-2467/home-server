@@ -22,8 +22,8 @@
 #            (claude and the laptops run NixOS, but from ~/.config/nixos)
 #   tags     Colmena deployment tags, and the CT's Proxmox tags
 #   created  false for a NixOS host whose CT doesn't exist yet: it builds with
-#            `colmena build`, but the hub's automatic update neither builds nor
-#            deploys it. Remove the line once the CT is up.
+#            `colmena build`, but Gatus and Prometheus leave it out. Remove the
+#            line once the CT is up.
 #   proxmox  the guest on Tiny. For Colmena nodes, a record of how it was
 #            created by hand (sizes in MB / GB), used to fill in the pct create
 #            command in README.md; for the others only the VMID.
