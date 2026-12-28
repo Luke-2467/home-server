@@ -106,8 +106,8 @@ in
   time.timeZone = "Australia/Sydney";
 
   # DNS: the two Technitium servers (on the old AdGuard addresses), like every
-  # other LAN machine. Proxmox's --nameserver
-  # never reaches a NixOS CT (manageNetwork = false), so without this
-  # systemd-resolved fell back to public resolvers and bypassed the LAN DNS.
+  # other LAN machine. Proxmox's --nameserver never reaches a NixOS CT, so
+  # without this systemd-resolved fell back to public resolvers and bypassed
+  # the LAN DNS. (CTs take their address from hosts.nix: modules/profiles/lxc.nix.)
   networking.nameservers = [ hosts.technitium.ip hosts.technitium2.ip ];
 }
