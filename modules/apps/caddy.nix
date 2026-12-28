@@ -23,7 +23,8 @@ let
       "github.com/hslatman/caddy-crowdsec-bouncer/http@v0.14.0"
       "github.com/porech/caddy-maxmind-geolocation@v1.0.3"
     ];
-    hash = "sha256-+RTLg4EPotP7I8Zcoa9z0Ae+oC9nxdFab+f8IXb3644=";
+    # Covers Caddy's source too, so it changes whenever nixpkgs bumps Caddy.
+    hash = "sha256-OJAvM+YSJVICUu6yFSiGdVeCz0otAczKkSuw6AxdieQ=";
     # nixpkgs' check looks each plugin up in the build info by module path, so
     # it can't find the CrowdSec bouncer's /http subpackage (its go.mod is at
     # the repo root). `caddy list-modules` shows all three are compiled in.
