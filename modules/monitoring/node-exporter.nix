@@ -37,7 +37,7 @@ in
       type = types.listOf types.str;
       default = monitoringIps;
       defaultText = literalExpression ''IPs of the hosts.nix entries tagged "monitoring"'';
-      description = "Addresses allowed through the firewall to the exporter's port. Empty: the port stays closed.";
+      description = "IPv4 addresses allowed through the firewall to the exporter's port. Empty: the port stays closed.";
     };
   };
 
@@ -51,11 +51,21 @@ in
       inherit (cfg) port;
       # systemd: a metric per unit, so failed services can be alerted on.
       enabledCollectors = [ "systemd" ];
-
-      # Opened only for allowFrom (iptables, or nftables if a host uses it).
-      openFirewall = cfg.allowFrom != [ ];
-      firewallFilter = "-p tcp -m tcp -s ${concatStringsSep "," cfg.allowFrom} --dport ${toString cfg.port}";
-      firewallRules = ''ip saddr { ${concatStringsSep ", " cfg.allowFrom} } tcp dport ${toString cfg.port} accept comment "node-exporter"'';
     };
+
+    # The port, opened only for allowFrom. Not with the exporter's own
+    # openFirewall and firewallFilter: nixpkgs adds that rule to ip6tables too,
+    # which rejects an IPv4 address, and the firewall script then stops before
+    # it turns the firewall on. These rules are IPv4 only; over IPv6 the port
+    # stays closed.
+    networking.firewall =
+      if config.networking.nftables.enable then {
+        extraInputRules = optionalString (cfg.allowFrom != [ ])
+          ''ip saddr { ${concatStringsSep ", " cfg.allowFrom} } tcp dport ${toString cfg.port} accept comment "node-exporter"'';
+      } else {
+        extraCommands = concatMapStrings (ip: ''
+          iptables -w -A nixos-fw -p tcp -s ${ip} --dport ${toString cfg.port} -m comment --comment node-exporter -j nixos-fw-accept
+        '') cfg.allowFrom;
+      };
   };
 }
