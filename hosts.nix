@@ -24,6 +24,8 @@
 #   created  false for a NixOS host whose CT doesn't exist yet: it builds with
 #            `colmena build`, but Gatus and Prometheus leave it out. Remove the
 #            line once the CT is up.
+#   sshHostKey  its SSH host key (public), for a machine the hosts log in to
+#            that Colmena doesn't manage (the NAS, for fleet.infra.nasBuilder)
 #   proxmox  the guest on Tiny. For Colmena nodes, a record of how it was
 #            created by hand (sizes in MB / GB), used to fill in the pct create
 #            command in README.md; for the others only the VMID.
@@ -72,6 +74,8 @@ in
     ip = "${subnet}.108"; # OMV NAS tinyNAS (also Tailscale "omv")
     services.web = 80; # OMV
     aliases = [ "tinynas" ];
+    # Checked 2026-12-31 (ssh-keyscan); the same key surface's nasBuilder has.
+    sshHostKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBu2qd9lAj1kCXnsuoE6+yZvORHSLX2VYlI2/C/h0Ld+";
     kind = "physical";
     os = "other";
   };

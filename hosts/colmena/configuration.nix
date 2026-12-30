@@ -13,6 +13,10 @@
 
   fleet.infra.colmenaHub.enable = true;
 
+  # Deploys compile on the NAS, like surface. Needs /root/.ssh/nas-builder
+  # (README, "Building on the NAS").
+  fleet.infra.nasBuilder.enable = true;
+
   # Lets `colmena apply-local` deploy this host from itself.
   deployment.allowLocalDeployment = true;
 

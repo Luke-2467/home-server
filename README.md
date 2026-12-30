@@ -30,6 +30,8 @@ Laid out like [zer0-hour/fleet](https://github.com/zer0-hour/fleet).
   `fleet.<category>.<service>` with an `enable` option.
   - `fleet.infra.colmenaHub`: the deploying host (git, passwordless sudo for
     wheel, luke as a trusted Nix user).
+  - `fleet.infra.nasBuilder`: compile on the NAS (Nix remote builder), as
+    surface does. On the hub (see Building on the NAS).
   - `fleet.apps.ntfy`: self-hosted ntfy server.
   - `fleet.apps.technitium`: Technitium DNS. Builds the `home.arpa` zone from
     `hosts.nix` (an A and PTR record per host with an IP, a CNAME per alias)
@@ -103,6 +105,36 @@ NixOS CTs need `--ostype nixos`, `--unprivileged 1` and `--features nesting=1`.
     colmena apply --on colmena  # one host
     colmena apply --on @apps    # by tag
     colmena apply-local --sudo  # on the hub, for the hub itself
+
+## Building on the NAS
+
+Colmena builds on the machine that runs it. With `fleet.infra.nasBuilder`
+(on the hub), that machine's Nix daemon sends the compiling to the
+`nixos-builder` Docker container on the NAS (homelab README, section 3f), the
+same setup as surface's `systemSettings.nasBuilder`. Deploys from surface
+already build there through surface's own config. The NAS's address and SSH
+host key come from `hosts.nix` (`nas`). If the NAS can't be reached, Nix
+builds locally. To skip it once, add `--builders ""` to a nix command.
+
+**Setting up a host** (done by hand, once):
+1. On the host, make its key (no passphrase, the Nix daemon uses it
+   unattended):
+   `sudo ssh-keygen -t ed25519 -N "" -C <host>-nas-builder -f /root/.ssh/nas-builder`
+2. On the NAS, add the public key to `/root/.ssh/authorized_keys` with the
+   restricted prefix from the homelab README, section 3f (without it the key
+   is a root shell on the NAS).
+3. Set `fleet.infra.nasBuilder.enable = true` in the host's
+   `configuration.nix` and deploy it.
+
+**Test** on the host (`--max-jobs 0` forbids local builds, so it fails rather
+than quietly building locally; it should print `built on nixos-builder`):
+
+    nix build --impure --no-link -L --max-jobs 0 --expr 'derivation {
+      name = "nas-test-${toString builtins.currentTime}";
+      system = "x86_64-linux";
+      builder = "/bin/sh";
+      args = [ "-c" "read h < /proc/sys/kernel/hostname; echo built on $h; echo ok > $out" ];
+    }'
 
 ## Secrets (sops-nix)
 
