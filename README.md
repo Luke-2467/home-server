@@ -59,9 +59,20 @@ not the rev surface's `~/.config/nixos` is locked to.
 
 ## Adding a host
 
-1. Add it to `hosts.nix` (check the VMID and IP are free on Tiny first).
+1. Add it to `hosts.nix` with `created = false` (check the VMID and IP are
+   free on Tiny first).
 2. Create `hosts/<name>/configuration.nix` (copy `hosts/ntfy/`).
 3. `git add` the new files (flakes only see tracked files).
+4. Create the CT from the template and start it (see Templates). It comes
+   up on `lxc-base`'s address.
+5. First deploy: `colmena apply --on <name>`. With `created = false` Colmena
+   deploys to `lxc-base`'s address, and the CT moves to its own `ip`
+   during activation, so Colmena may lose the connection at the end. Each new
+   CT has new SSH host keys on that same address, so first drop the old
+   one: `ssh-keygen -R <lxc-base ip>`.
+6. Remove `created = false`, then `colmena apply --on <name>` again to check
+   it answers on its own address. Only one host may have `created = false`
+   at a time (the flake refuses more).
 
 ## Adding a module
 
@@ -81,10 +92,14 @@ so there is no list to update.
 
       nix build .#lxc-base
 
+  It sets its own static address, `lxc-base`'s in `hosts.nix`, so a new CT
+  is reachable as soon as it boots, without Proxmox networking.
+
 Upload `result/tarball/*.tar.xz` to Tiny's `local:vztmpl`, named as
 `proxmox.template` in `hosts.nix`, then create the CT by hand on Tiny. Fill in
-the `<…>` values from the host's entry in `hosts.nix` (gateway from `router`,
-DNS from `technitium` and `technitium2`):
+the `<…>` values from the host's entry in `hosts.nix`. The address and DNS
+come from the CT's NixOS config (the LXC profile and `hosts/common.nix`), so
+net0 has `ip=manual` and there is no `--nameserver`:
 
     nix eval --json --file hosts.nix <name>     # that host's values
 
@@ -92,8 +107,7 @@ DNS from `technitium` and `technitium2`):
       --hostname <name> --ostype nixos --unprivileged 1 --features nesting=1 \
       --cores <cores> --memory <memory> --swap <swap> \
       --rootfs local-lvm:<disk> \
-      --net0 name=eth0,bridge=vmbr0,ip=<ip>/24,gw=<router ip> \
-      --nameserver '<technitium ip> <technitium2 ip>' \
+      --net0 name=eth0,bridge=vmbr0,ip=manual \
       --tags '<tags joined with ;>' \
       --cmode console --onboot 1 --start 0
 

@@ -30,6 +30,15 @@
       # Hosts Colmena manages. Others stay in hosts.nix as inventory only.
       nixosHosts = lib.filterAttrs (_: host: host.os == "nixos") hosts;
 
+      # Hosts whose first deploy goes to the template's address (mkHost). Only
+      # one at a time, or two configs would be deployed to the same CT.
+      notCreated = lib.attrNames (lib.filterAttrs (_: host: !(host.created or true)) nixosHosts);
+      checkedHosts =
+        if lib.length notCreated <= 1 then
+          nixosHosts
+        else
+          throw "hosts.nix: only one host may have created = false (they all deploy to lxc-base's address), found: ${lib.concatStringsSep ", " notCreated}";
+
       # One Colmena node per NixOS host (fleet's mkHost): where to deploy from
       # hosts.nix, the profile for its kind, and its hosts/<name>/configuration.nix.
       mkHost = name: host: {
@@ -49,7 +58,9 @@
         };
 
         deployment = {
-          targetHost = host.ip;
+          # A CT not deployed yet (created = false) is still on the template's
+          # address; its first deploy moves it to host.ip.
+          targetHost = if (host.created or true) then host.ip else hosts.lxc-base.ip;
           targetUser = host.user;
           tags = host.tags;
         };
@@ -63,7 +74,7 @@
           };
 
         }
-        // lib.mapAttrs mkHost nixosHosts
+        // lib.mapAttrs mkHost checkedHosts
       );
 
       nixosConfigurations = self.colmenaHive.nodes;
@@ -78,7 +89,12 @@
             ./modules/profiles/lxc.nix
             {
               system.stateVersion = "27.05";
-              _module.args.hosts = hosts; # hosts/common.nix reads the DNS servers from it
+              # hosts/common.nix reads the DNS servers from hosts; the LXC
+              # profile takes the template's address from host.
+              _module.args = {
+                inherit hosts;
+                host = hosts.lxc-base;
+              };
             }
           ];
         }).config.system.build.image;

@@ -22,8 +22,9 @@
 #            (claude and the laptops run NixOS, but from ~/.config/nixos)
 #   tags     Colmena deployment tags, and the CT's Proxmox tags
 #   created  false for a NixOS host whose CT doesn't exist yet: it builds with
-#            `colmena build`, but Gatus and Prometheus leave it out. Remove the
-#            line once the CT is up.
+#            `colmena build`, but Gatus and Prometheus leave it out, and
+#            Colmena deploys it to lxc-base's address (where a CT made from the
+#            template boots). Remove the line after its first deploy.
 #   sshHostKey  its SSH host key (public), for a machine the hosts log in to
 #            that Colmena doesn't manage (the NAS, for fleet.infra.nasBuilder)
 #   proxmox  the guest on Tiny. For Colmena nodes, a record of how it was
@@ -253,6 +254,22 @@ in
     kind = "vm";
     os = "other";
     proxmox.vmid = 121;
+  };
+
+  # ============================================================================
+  # TEMPLATE
+  # ============================================================================
+
+  # packages.lxc-base, the generic CT template. Every new CT made from it boots
+  # on this address, so its Proxmox net0 needs no address (ip=manual). Its
+  # first deploy (created = false, see flake.nix) goes here and moves it to its
+  # own ip. Only one such CT can be up at a time. Last address of the static
+  # range; checked free on 2026-12-31 (no ping or ARP reply from surface).
+  lxc-base = {
+    ip = "${subnet}.149";
+    ssh = false; # only up between pct create and the first deploy
+    kind = "lxc";
+    os = "other"; # NixOS, but a template, not a Colmena node
   };
 
   # ============================================================================
